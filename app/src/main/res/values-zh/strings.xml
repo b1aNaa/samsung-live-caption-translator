@@ -40,7 +40,7 @@
     <string name="action_add_tile">添加磁贴</string>
     <string name="action_back">返回</string>
     <string name="action_test">测试翻译</string>
-    <string name="action_reset_position">重置悬浮窗位置</string>
+    <string name="action_reset_position">恢复默认大小和位置</string>
     <string name="action_source">GitHub 源码</string>
     <string name="action_show">显示</string>
     <string name="action_hide">隐藏</string>
@@ -78,11 +78,9 @@
     <string name="section_overlay">字幕悬浮窗</string>
     <string name="label_font_size">字号</string>
     <string name="label_bg_alpha">背景不透明度</string>
-    <string name="label_display_count">同屏行数</string>
+    <string name="label_display_count">高度</string>
     <string name="label_show_source">显示原文</string>
     <string name="label_show_source_desc">在每行译文上方显示识别到的字幕原文</string>
-    <string name="preview_source">Captions appear here while you watch.</string>
-    <string name="preview_translation">看视频时，译文会显示在这里。</string>
 
     <string name="section_appearance">外观</string>
     <string name="label_theme">主题</string>
@@ -122,7 +120,7 @@
     <string name="test_ok">可用 · 耗时 %1$d ms</string>
     <string name="test_failed">测试失败</string>
     <string name="label_lock">锁定悬浮窗</string>
-    <string name="label_lock_desc">点击会穿透到下方的视频，字幕无法拖动</string>
+    <string name="label_lock_desc">点击会穿透到下方的视频，字幕无法移动或调整大小</string>
     <string name="history_title">字幕记录</string>
     <string name="history_empty_title">还没有字幕</string>
     <string name="history_empty_desc">本次使用中翻译过的字幕行会显示在这里，不会写入存储。</string>
@@ -137,7 +135,7 @@
         <item>打开设置，选择引擎并填写密钥，点「测试翻译」确认可用。</item>
         <item>开启无障碍服务。如果开关是灰色的（Android 13+ 侧载安装）：设置 → 应用程序 → 本应用 → 右上角 ⋮ → 允许受限设置，然后再开启。</item>
         <item>打开实时字幕：播放视频时按一下音量键，点音量条下方的「实时字幕」图标；也可以在 设置 → 辅助功能 → 听觉增强 → 实时字幕 里打开。</item>
-        <item>点「开始翻译」，或者打开「自动开始」。悬浮字幕可以拖到任意位置；想点视频控件时，把悬浮窗锁定即可。</item>
+        <item>点「开始翻译」，或者打开「自动开始」。悬浮字幕可以拖到任意位置，拖动右下角手柄可以调整宽高；想点视频控件时，把悬浮窗锁定即可。</item>
     </string-array>
     <string-array name="help_faq">
         <item>悬浮窗一直没有译文？</item>
@@ -153,4 +151,23 @@
     </string-array>
     <string name="home_eyebrow">实时字幕 · 同步翻译</string>
     <string name="home_help_desc">开启步骤、引擎选择与常见问题</string>
+    <string name="label_width_portrait">竖屏宽度</string>
+    <string name="label_width_landscape">横屏宽度</string>
+    <string name="value_auto">自动</string>
+    <string name="hint_resize">拖动字幕可以移动位置，拖动右下角的手柄可以直接调整宽度和高度。</string>
+    <plurals name="value_lines">
+        <item quantity="other">%1$d 行</item>
+    </plurals>
+    <string name="hint_cleartext">这是明文 HTTP 地址，密钥和字幕会不加密传输。只建议用于自己局域网里的模型服务，其他情况请使用 HTTPS。</string>
+    <string name="action_width_auto">恢复自动宽度</string>
+    <string-array name="preview_sources">
+        <item>We should get going before it rains.</item>
+        <item>Did you bring the tickets?</item>
+        <item>Captions appear here while you watch.</item>
+    </string-array>
+    <string-array name="preview_translations">
+        <item>趁还没下雨，我们出发吧。</item>
+        <item>票你带了吗？</item>
+        <item>看视频时，译文会显示在这里。</item>
+    </string-array>
 </resources>

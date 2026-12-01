@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.livesub.translate.CaptionA11yService
 import com.livesub.translate.HistoryEntry
+import com.livesub.translate.LiveSubtitle
 import com.livesub.translate.R
 import com.livesub.translate.ServiceStatus
 import com.livesub.translate.StartResult
@@ -96,6 +97,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenHistory: () -> Unit,
+    live: LiveSubtitle? = null,
 ) {
     val context = LocalContext.current
     val ready = status.connected && settings.hasCredentials
@@ -115,7 +117,8 @@ fun HomeScreen(
             HeroCard(
                 settings = settings,
                 status = status,
-                latest = history.lastOrNull(),
+                // What's on the overlay right now; the last finished line otherwise.
+                latest = live ?: history.lastOrNull()?.let { LiveSubtitle(it.source, it.translation) },
                 update = update,
                 onStart = {
                     when (CaptionA11yService.start()) {
@@ -272,7 +275,7 @@ private fun Header(onOpenHistory: () -> Unit, onOpenSettings: () -> Unit) {
 private fun HeroCard(
     settings: AppSettings,
     status: ServiceStatus.State,
-    latest: HistoryEntry?,
+    latest: LiveSubtitle?,
     update: ((AppSettings) -> AppSettings) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -378,7 +381,7 @@ private fun GlassPill(content: @Composable () -> Unit) {
 
 /** A letterboxed "screen" previewing the latest subtitle, like the overlay itself. */
 @Composable
-private fun SubtitleStage(running: Boolean, latest: HistoryEntry?, showSource: Boolean) {
+private fun SubtitleStage(running: Boolean, latest: LiveSubtitle?, showSource: Boolean) {
     val onHero = AppTheme.extra.onHero
     Box(
         Modifier

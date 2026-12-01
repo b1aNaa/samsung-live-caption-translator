@@ -47,6 +47,8 @@ data class PipelineConfig(
     val errorBackoffMs: Long = 2000,
     val maxErrorBackoffMs: Long = 30_000,
     val maxChunkChars: Int = Segmenter.DEFAULT_MAX_CHARS,
+    /** At most this many finished segments are translated at once (the live one is extra). */
+    val maxParallelClosed: Int = 2,
 )
 
 /**
@@ -95,6 +97,7 @@ class TranslationPipeline(
     private var error: String? = null
     private var backoffUntil = 0L
     private var consecutiveErrors = 0
+    private var closedInFlight = 0
 
     private var liveJob: Job? = null
     private var timerJob: Job? = null
@@ -135,7 +138,10 @@ class TranslationPipeline(
             arm(backoffUntil - t)
             return
         }
-        for (seg in window()) {
+        // Newest first, a few at a time: the bottom line is the one being read, and a
+        // burst of parallel calls (e.g. starting mid-video) gets rate-limited.
+        for (seg in window().asReversed()) {
+            if (closedInFlight >= config.maxParallelClosed) break
             if (seg.closed && seg.text !in cache && seg.text !in inFlight) launchTranslate(seg.text, live = false)
         }
         val live = liveText ?: return
@@ -164,6 +170,7 @@ class TranslationPipeline(
 
     private fun launchTranslate(text: String, live: Boolean): Job {
         inFlight += text
+        if (!live) closedInFlight++
         val context = contextFor(text)
         return scope.launch {
             try {
@@ -186,6 +193,7 @@ class TranslationPipeline(
                 backoffUntil = now() + backoff
             } finally {
                 inFlight -= text
+                if (!live) closedInFlight--
             }
             publish()
             pump()
@@ -247,10 +255,14 @@ class TranslationPipeline(
         for ((line, segs) in win.groupBy { it.line }) {
             if (line == lastLine && !includeLast) continue
             val parts = segs.map { cache[it.text] }
-            if (parts.any { it == null }) continue
+            // Lines are translated newest-first, but history must stay in order:
+            // stop at the first line that isn't fully translated yet.
+            if (parts.any { it == null }) break
             val source = sourceOf(line, segs)
-            if (source in committed) continue
-            committed[source] = Unit
+            // Text alone isn't an identity: a short line ("はい。") can recur later.
+            val key = (lineTexts.getOrNull(line - 1) ?: "") + "\u0000" + source
+            if (key in committed) continue
+            committed[key] = Unit
             onCommitted(source, parts.joinToString(config.joiner))
         }
     }

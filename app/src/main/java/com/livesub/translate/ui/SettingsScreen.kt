@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +38,10 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.StayCurrentLandscape
+import androidx.compose.material.icons.rounded.StayCurrentPortrait
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +67,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -70,6 +75,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -268,6 +275,14 @@ private fun CredentialCard(settings: AppSettings, update: Update) {
                         placeholder = "https://api.example.com/v1",
                         keyboardType = KeyboardType.Uri,
                     )
+                    if (settings.customBaseUrl.trim().startsWith("http://", ignoreCase = true)) {
+                        Text(
+                            stringResource(R.string.hint_cleartext),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppTheme.extra.warn,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                     SettingField(settings.customKey, { v -> update { it.copy(customKey = v) } }, stringResource(R.string.field_api_key), secret = true)
                     SettingField(settings.customModel, { v -> update { it.copy(customModel = v) } }, stringResource(R.string.field_model))
                     KeyHint(R.string.hint_custom)
@@ -393,15 +408,47 @@ private fun OverlayCard(settings: AppSettings, update: Update) {
             range = 0f..255f,
             onChange = { v -> update { it.copy(bgAlpha = v.roundToInt()) } },
         )
+        WidthSlider(
+            icon = Icons.Rounded.StayCurrentPortrait,
+            label = stringResource(R.string.label_width_portrait),
+            fraction = settings.overlayWidthPortrait,
+            onChange = { v -> update { it.copy(overlayWidthPortrait = v) } },
+        )
+        WidthSlider(
+            icon = Icons.Rounded.StayCurrentLandscape,
+            label = stringResource(R.string.label_width_landscape),
+            fraction = settings.overlayWidthLandscape,
+            onChange = { v -> update { it.copy(overlayWidthLandscape = v) } },
+        )
         LabeledSlider(
-            icon = Icons.Rounded.ViewAgenda,
+            icon = Icons.Rounded.Height,
             label = stringResource(R.string.label_display_count),
-            valueText = "${settings.displayCount}",
+            valueText = pluralStringResource(R.plurals.value_lines, settings.displayCount, settings.displayCount),
             value = settings.displayCount.toFloat(),
             range = AppSettings.DISPLAY_RANGE.first.toFloat()..AppSettings.DISPLAY_RANGE.last.toFloat(),
             steps = AppSettings.DISPLAY_RANGE.last - AppSettings.DISPLAY_RANGE.first - 1,
             onChange = { v -> update { it.copy(displayCount = v.roundToInt()) } },
         )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                Icons.Rounded.OpenInFull, null,
+                Modifier
+                    .size(14.dp)
+                    .padding(top = 2.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(R.string.hint_resize),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         RowDivider(inset = 0.dp)
         SwitchRow(
             title = stringResource(R.string.label_show_source),
@@ -425,31 +472,37 @@ private fun OverlayCard(settings: AppSettings, update: Update) {
             title = stringResource(R.string.action_reset_position),
             icon = Icons.Rounded.RestartAlt,
             iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-            onClick = { update { it.copy(overlayX = Float.NaN, overlayY = Float.NaN) } },
+            onClick = { update { it.withDefaultOverlayFrame() } },
         )
     }
 }
 
-/** Mock film still with the subtitle drawn as the overlay will draw it. */
+/**
+ * Mock film still with the subtitle drawn as the overlay will draw it: the same
+ * size, opacity, portrait width and (up to three of) the same number of lines.
+ */
 @Composable
 private fun OverlayPreview(settings: AppSettings) {
     val shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 2f), 6f)
+    val sources = stringArrayResource(R.array.preview_sources)
+    val translations = stringArrayResource(R.array.preview_translations)
+    val shown = settings.displayCount.coerceAtMost(translations.size)
     Box(
         Modifier
             .fillMaxWidth()
-            .height(168.dp)
+            .heightIn(min = 176.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(
                 Brush.verticalGradient(listOf(Color(0xFF1C2541), Color(0xFF3A3F6B), Color(0xFF8C6A7E), Color(0xFFD9A07A))),
-            ),
+            )
+            .padding(top = 36.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         // A low sun over a dark horizon so it reads as a video frame.
         Box(
             Modifier
-                .align(Alignment.Center)
-                .padding(bottom = 30.dp)
-                .size(90.dp)
+                .align(Alignment.TopCenter)
+                .size(96.dp)
                 .background(
                     Brush.radialGradient(listOf(Color(0xFFFFE3B0).copy(alpha = 0.9f), Color.Transparent)),
                     CircleShape,
@@ -458,36 +511,99 @@ private fun OverlayPreview(settings: AppSettings) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(52.dp)
                 .background(Brush.verticalGradient(listOf(Color(0xFF2B2540), Color(0xFF16131F))))
         )
         Column(
             Modifier
                 .padding(bottom = 14.dp, start = 12.dp, end = 12.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (settings.overlayWidthPortrait.isNaN()) Modifier
+                    else Modifier.fillMaxWidth(settings.overlayWidthPortrait)
+                )
+                .clip(RoundedCornerShape(14.dp))
                 .background(Color.Black.copy(alpha = settings.bgAlpha / 255f))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (settings.showSource) {
+            for (i in translations.size - shown until translations.size) {
+                if (settings.showSource) {
+                    Text(
+                        sources[i],
+                        style = TextStyle(shadow = shadow),
+                        color = Color(0xC8CDD2DC),
+                        fontSize = (settings.fontSp * 0.72f).sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Text(
-                    stringResource(R.string.preview_source),
+                    translations[i],
                     style = TextStyle(shadow = shadow),
-                    color = Color(0xC8CDD2DC),
-                    fontSize = (settings.fontSp * 0.72f).sp,
+                    color = Color.White,
+                    fontSize = settings.fontSp.sp,
                     textAlign = TextAlign.Center,
                 )
             }
-            Text(
-                stringResource(R.string.preview_translation),
-                style = TextStyle(shadow = shadow),
-                color = Color.White,
-                fontSize = settings.fontSp.sp,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }
+
+/**
+ * Width as a share of the screen. Auto (NaN) shows the slider faded at a typical
+ * width; moving it switches to a fixed width, and the reset button goes back.
+ */
+@Composable
+private fun WidthSlider(icon: ImageVector, label: String, fraction: Float, onChange: (Float) -> Unit) {
+    val auto = fraction.isNaN()
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (auto) {
+                Text(
+                    stringResource(R.string.value_auto),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Icon(
+                    Icons.Rounded.RestartAlt,
+                    contentDescription = stringResource(R.string.action_width_auto),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onChange(Float.NaN) }
+                        .padding(4.dp)
+                        .size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(
+                        "${(fraction * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+            }
+        }
+        Slider(
+            value = if (auto) AUTO_WIDTH_HINT else fraction,
+            onValueChange = { onChange((it * 100).roundToInt() / 100f) },
+            valueRange = AppSettings.MIN_WIDTH..AppSettings.MAX_WIDTH,
+            modifier = Modifier.alpha(if (auto) 0.4f else 1f),
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.onSurface,
+                activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ),
+        )
+    }
+}
+
+/** Where the faded slider sits while the width is automatic. */
+private const val AUTO_WIDTH_HINT = 0.9f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

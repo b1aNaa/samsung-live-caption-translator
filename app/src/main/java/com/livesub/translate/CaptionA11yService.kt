@@ -13,6 +13,7 @@ import com.livesub.translate.caption.CaptionReader
 import com.livesub.translate.overlay.OverlayController
 import com.livesub.translate.pipeline.PipelineConfig
 import com.livesub.translate.pipeline.TranslationPipeline
+import com.livesub.translate.settings.AppSettings
 import com.livesub.translate.settings.Locales
 import com.livesub.translate.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -151,9 +152,10 @@ class CaptionA11yService : AccessibilityService() {
                     delay(POLL_MS)
                 }
             }
-            // A new pipeline whenever the engine, its credentials or the layout change.
+            // A new pipeline whenever the engine or its credentials change. The overlay's
+            // size is not part of this: resizing must never throw away translations.
             store.flow
-                .distinctUntilChangedBy { it.translatorConfig() + it.displayCount }
+                .distinctUntilChangedBy { it.translatorConfig() }
                 .collectLatest { s ->
                     coroutineScope {
                         val translator = s.createTranslator()
@@ -161,7 +163,8 @@ class CaptionA11yService : AccessibilityService() {
                             scope = CoroutineScope(coroutineContext + pipelineDispatcher),
                             translator = translator,
                             config = PipelineConfig(
-                                displayCount = s.displayCount,
+                                // Keep as many lines as the overlay can ever show; it clips to its height.
+                                displayCount = AppSettings.DISPLAY_RANGE.last,
                                 debounceMs = translator.debounceMs,
                                 joiner = s.target.sentenceJoiner,
                             ),
@@ -171,7 +174,13 @@ class CaptionA11yService : AccessibilityService() {
                         )
                         pipeline = p
                         requestScan()
-                        p.display.collect { ov.render(it) }
+                        p.display.collect { state ->
+                            ov.render(state)
+                            ServiceStatus.setSubtitle(
+                                state.lines.lastOrNull { it.translation != null }
+                                    ?.let { LiveSubtitle(it.source, it.translation!!) }
+                            )
+                        }
                     }
                 }
         }
@@ -183,6 +192,7 @@ class CaptionA11yService : AccessibilityService() {
         session = null
         pipeline = null
         overlay?.detach()
+        ServiceStatus.setSubtitle(null)
         ServiceStatus.set { it.copy(running = false) }
         refreshTile()
     }

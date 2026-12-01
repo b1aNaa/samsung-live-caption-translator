@@ -1,6 +1,7 @@
 package com.livesub.translate
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -14,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.livesub.translate.settings.Locales
@@ -35,6 +37,9 @@ class MainActivity : ComponentActivity() {
 
     private val store by lazy { SettingsStore.get(this) }
 
+    /** Bumped when an intent asks for Settings while the activity already exists. */
+    private val settingsRequests = mutableIntStateOf(0)
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Locales.wrap(newBase, SettingsStore.get(newBase).current.language))
     }
@@ -46,12 +51,27 @@ class MainActivity : ComponentActivity() {
         setContent { App(initial) }
     }
 
+    // singleTask: the Quick Settings tile reaches a running instance through here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) settingsRequests.intValue++
+    }
+
+    override fun onStop() {
+        super.onStop()
+        store.flush()
+    }
+
     @Composable
     private fun App(initial: Screen) {
         val settings by store.flow.collectAsStateWithLifecycle()
         val status by ServiceStatus.flow.collectAsStateWithLifecycle()
         val history by TranslationHistory.flow.collectAsStateWithLifecycle()
+        val live by ServiceStatus.subtitle.collectAsStateWithLifecycle()
         var screen by rememberSaveable { mutableStateOf(initial) }
+        val settingsRequest = settingsRequests.intValue
+        LaunchedEffect(settingsRequest) { if (settingsRequest > 0) screen = Screen.SETTINGS }
 
         LaunchedEffect(settings.theme) { applySystemBars(settings.theme) }
         BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
@@ -66,6 +86,7 @@ class MainActivity : ComponentActivity() {
                     onOpenSettings = { screen = Screen.SETTINGS },
                     onOpenHelp = { screen = Screen.HELP },
                     onOpenHistory = { screen = Screen.HISTORY },
+                    live = live,
                 )
                 Screen.SETTINGS -> SettingsScreen(
                     settings = settings,

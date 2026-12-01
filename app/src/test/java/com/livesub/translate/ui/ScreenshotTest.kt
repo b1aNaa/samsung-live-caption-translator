@@ -80,11 +80,13 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "+h2900dp")
     fun settings() = shoot("settings") {
         SettingsScreen(configured, {}, {}, {})
     }
 
     @Test
+    @Config(qualifiers = "+h2900dp")
     fun settingsDark() = shoot("settings_dark", ThemeMode.DARK) {
         SettingsScreen(configured, {}, {}, {})
     }

@@ -19,10 +19,20 @@ object ServiceStatus {
     private val state = MutableStateFlow(State())
     val flow: StateFlow<State> = state.asStateFlow()
 
+    private val subtitleState = MutableStateFlow<LiveSubtitle?>(null)
+    /** The subtitle line on screen right now, for the in-app preview; null when idle. */
+    val subtitle: StateFlow<LiveSubtitle?> = subtitleState.asStateFlow()
+
+    internal fun setSubtitle(value: LiveSubtitle?) {
+        subtitleState.value = value
+    }
+
     internal fun set(transform: (State) -> State) {
         synchronized(this) { state.value = transform(state.value) }
     }
 }
+
+data class LiveSubtitle(val source: String, val translation: String)
 
 enum class StartResult { STARTED, NO_SERVICE, NO_CREDENTIALS }
 
@@ -41,6 +51,9 @@ fun Context.describeError(e: Throwable): String {
             Kind.BadResponse -> R.string.err_bad_response
         }
     )
-    val detail = e.detail?.takeIf { e.kind == Kind.Server || e.kind == Kind.Auth || e.kind == Kind.Quota }
+    // Network details matter for the custom engine ("Failed to connect to /192.168.1.5:11434").
+    val detail = e.detail?.take(90)?.takeIf {
+        e.kind == Kind.Server || e.kind == Kind.Auth || e.kind == Kind.Quota || e.kind == Kind.Network
+    }
     return if (detail.isNullOrBlank()) base else "$base ($detail)"
 }

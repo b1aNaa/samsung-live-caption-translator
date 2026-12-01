@@ -100,9 +100,35 @@ class TranslationPipelineTest {
         val p = newPipeline(tr, config.copy(displayCount = 3))
         p.submit("One fish.\nTwo fish.\nRed")
         runCurrent()
-        // Both closed segments go out at once; only the live one is debounced.
-        assertEquals(listOf("One fish.", "Two fish."), tr.calls.map { it.text })
-        assertEquals(listOf("One fish."), tr.calls[1].context)
+        // Both closed segments go out at once, newest first; only the live one is debounced.
+        assertEquals(listOf("Two fish.", "One fish."), tr.calls.map { it.text })
+        assertEquals(listOf("One fish."), tr.calls[0].context)
+    }
+
+    @Test
+    fun backlogIsTranslatedNewestFirstAFewAtATime() = runTest {
+        val tr = FakeTranslator(latencyMs = 300)
+        val p = newPipeline(tr, config.copy(displayCount = 8, maxParallelClosed = 2))
+        p.submit((1..6).joinToString("\n") { "Line $it." } + "\nNow")
+        runCurrent()
+        assertEquals("only two in flight", listOf("Line 6.", "Line 5."), tr.calls.map { it.text })
+        step(300)
+        assertEquals(listOf("Line 6.", "Line 5.", "Line 4.", "Line 3."), tr.calls.map { it.text })
+        step(2000)
+        assertEquals(7, tr.calls.size) // six closed lines + the live one, each exactly once
+    }
+
+    @Test
+    fun repeatedShortLinesAreEachRecordedInHistory() = runTest {
+        val committed = mutableListOf<String>()
+        val p = TranslationPipeline(
+            backgroundScope, FakeTranslator(), config.copy(displayCount = 8), { "error" },
+            now = { testScheduler.currentTime },
+            onCommitted = { s, _ -> committed += s },
+        )
+        p.submit("はい。\nそうですか。\nはい。\nじゃあ")
+        step(2000)
+        assertEquals(listOf("はい。", "そうですか。", "はい。"), committed)
     }
 
     @Test

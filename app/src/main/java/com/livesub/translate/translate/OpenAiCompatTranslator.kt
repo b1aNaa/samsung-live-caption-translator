@@ -42,7 +42,8 @@ class OpenAiCompatTranslator(
             .put("model", model)
             .put("stream", false)
             .put("temperature", 0.2)
-            .put("max_tokens", 400)
+            // No max_tokens: newer OpenAI models reject it (they want max_completion_tokens),
+            // and a subtitle line is short anyway.
             .put(
                 "messages", JSONArray()
                     .put(JSONObject().put("role", "system").put("content", systemPrompt(targetName)))
@@ -78,15 +79,20 @@ class OpenAiCompatTranslator(
                 "exactly what is there without completing it. Keep a natural spoken tone and use the " +
                 "conventional renderings of names."
 
+        /** Reasoning models (Qwen3, QwQ, R1 on many servers) put their thinking inline. */
+        private val THINK_BLOCK = Regex("(?s)<think>.*?(</think>|$)")
+
         internal fun contentOf(result: HttpResult): String {
             val json = result.jsonOrNull() ?: throw TranslateException(TranslateException.Kind.BadResponse)
             return json.optJSONArray("choices")
                 ?.optJSONObject(0)
                 ?.optJSONObject("message")
                 ?.optString("content")
-                ?.trim()
+                ?.let { stripReasoning(it) }
                 ?.takeIf { it.isNotEmpty() }
                 ?: throw TranslateException(TranslateException.Kind.BadResponse)
         }
+
+        internal fun stripReasoning(content: String) = content.replace(THINK_BLOCK, "").trim()
     }
 }

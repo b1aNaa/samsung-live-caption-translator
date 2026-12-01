@@ -40,7 +40,7 @@
     <string name="action_add_tile">Add tile</string>
     <string name="action_back">Back</string>
     <string name="action_test">Test translation</string>
-    <string name="action_reset_position">Reset overlay position</string>
+    <string name="action_reset_position">Reset size &amp; position</string>
     <string name="action_source">Source code on GitHub</string>
     <string name="action_show">Show</string>
     <string name="action_hide">Hide</string>
@@ -78,11 +78,9 @@
     <string name="section_overlay">Subtitle overlay</string>
     <string name="label_font_size">Text size</string>
     <string name="label_bg_alpha">Background opacity</string>
-    <string name="label_display_count">Lines on screen</string>
+    <string name="label_display_count">Height</string>
     <string name="label_show_source">Show original text</string>
     <string name="label_show_source_desc">Display the recognized caption line above each translation</string>
-    <string name="preview_source">Captions appear here while you watch.</string>
-    <string name="preview_translation">Translations show up here.</string>
 
     <string name="section_appearance">Appearance</string>
     <string name="label_theme">Theme</string>
@@ -122,7 +120,7 @@ Play a video with Live Caption on.</string>
     <string name="test_ok">Works · %1$d ms</string>
     <string name="test_failed">Test failed</string>
     <string name="label_lock">Lock overlay</string>
-    <string name="label_lock_desc">Touches pass through to the video; the subtitle can\'t be dragged</string>
+    <string name="label_lock_desc">Touches pass through to the video; the subtitle can\'t be moved or resized</string>
     <string name="history_title">History</string>
     <string name="history_empty_title">No captions yet</string>
     <string name="history_empty_desc">Caption lines translated in this session appear here. Nothing is saved to storage.</string>
@@ -137,7 +135,7 @@ Play a video with Live Caption on.</string>
         <item>Open Settings, pick an engine, enter its key and tap “Test translation”.</item>
         <item>Enable the accessibility service. If the toggle is greyed out (sideloaded apps on Android 13+): Settings → Apps → this app → ⋮ → Allow restricted settings, then try again.</item>
         <item>Turn on Live Caption: while a video plays, press a volume key and tap the Live Caption icon under the slider — or Settings → Accessibility → Hearing enhancements → Live Caption.</item>
-        <item>Tap “Start translating”, or turn on Auto-start. Drag the subtitle anywhere; lock it when you want touches to reach the video.</item>
+        <item>Tap “Start translating”, or turn on Auto-start. Drag the subtitle anywhere and resize it with its bottom-right handle; lock it when you want touches to reach the video.</item>
     </string-array>
     <string-array name="help_faq">
         <item>The subtitle never shows a translation?</item>
@@ -153,4 +151,24 @@ Play a video with Live Caption on.</string>
     </string-array>
     <string name="home_eyebrow">LIVE CAPTION · REAL-TIME TRANSLATION</string>
     <string name="home_help_desc">Setup steps, choosing an engine, FAQ</string>
+    <string name="label_width_portrait">Width (portrait)</string>
+    <string name="label_width_landscape">Width (landscape)</string>
+    <string name="value_auto">Auto</string>
+    <string name="hint_resize">Drag the subtitle to move it, or drag its bottom-right handle to set width and height directly.</string>
+    <plurals name="value_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <string name="hint_cleartext">Plain HTTP: the key and captions are sent unencrypted. Fine for a server on your own network; use HTTPS anywhere else.</string>
+    <string name="action_width_auto">Back to automatic width</string>
+    <string-array name="preview_sources">
+        <item>We should get going before it rains.</item>
+        <item>Did you bring the tickets?</item>
+        <item>Captions appear here while you watch.</item>
+    </string-array>
+    <string-array name="preview_translations">
+        <item>Let\'s head out before it rains.</item>
+        <item>Did you bring the tickets?</item>
+        <item>Translations show up here.</item>
+    </string-array>
 </resources>

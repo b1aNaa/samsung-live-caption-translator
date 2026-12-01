@@ -2,6 +2,8 @@ package com.livesub.translate.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,13 +24,27 @@ class SettingsStore private constructor(context: Context) {
     val flow: StateFlow<AppSettings> = state.asStateFlow()
     val current: AppSettings get() = state.value
 
+    // Sliders call update() on every frame of a drag. Everyone sees the new value
+    // at once through the flow; the disk write waits for the drag to pause.
+    private val writer = Handler(Looper.getMainLooper())
+    private val writeLatest = Runnable { write(state.value) }
+
     fun update(transform: (AppSettings) -> AppSettings) {
         synchronized(this) {
             val old = state.value
             val new = transform(old)
             if (new == old) return
-            write(new)
             state.value = new
+        }
+        writer.removeCallbacks(writeLatest)
+        writer.postDelayed(writeLatest, WRITE_DELAY_MS)
+    }
+
+    /** Writes a pending change now, e.g. when the app goes to the background. */
+    fun flush() {
+        if (writer.hasCallbacks(writeLatest)) {
+            writer.removeCallbacks(writeLatest)
+            write(state.value)
         }
     }
 
@@ -58,6 +74,10 @@ class SettingsStore private constructor(context: Context) {
             autoStart = getBoolean(K_AUTO_START, d.autoStart),
             overlayX = getFloat(K_OV_FX, d.overlayX),
             overlayY = getFloat(K_OV_FY, d.overlayY),
+            overlayXLandscape = getFloat(K_OV_FX_L, d.overlayXLandscape),
+            overlayYLandscape = getFloat(K_OV_FY_L, d.overlayYLandscape),
+            overlayWidthPortrait = getFloat(K_OV_WP, d.overlayWidthPortrait),
+            overlayWidthLandscape = getFloat(K_OV_WL, d.overlayWidthLandscape),
             theme = if (contains(K_THEME)) ThemeMode.of(getString(K_THEME, null))
             else if (getBoolean(K_LEGACY_DARK, false)) ThemeMode.DARK else d.theme,
             language = AppLanguage.of(getString(K_LANG, null)),
@@ -86,6 +106,10 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean(K_AUTO_START, s.autoStart)
             .putFloat(K_OV_FX, s.overlayX)
             .putFloat(K_OV_FY, s.overlayY)
+            .putFloat(K_OV_FX_L, s.overlayXLandscape)
+            .putFloat(K_OV_FY_L, s.overlayYLandscape)
+            .putFloat(K_OV_WP, s.overlayWidthPortrait)
+            .putFloat(K_OV_WL, s.overlayWidthLandscape)
             .putString(K_THEME, s.theme.key)
             .putString(K_LANG, s.language.tag)
             .remove(K_LEGACY_DARK)
@@ -98,6 +122,7 @@ class SettingsStore private constructor(context: Context) {
 
     companion object {
         private const val NAME = "settings"
+        private const val WRITE_DELAY_MS = 300L
         private const val K_ENGINE = "engine"
         private const val K_TARGET = "target_lang"
         private const val K_BAIDU_ID = "baidu_appid"
@@ -118,6 +143,10 @@ class SettingsStore private constructor(context: Context) {
         private const val K_AUTO_START = "auto_start"
         private const val K_OV_FX = "ov_fx"
         private const val K_OV_FY = "ov_fy"
+        private const val K_OV_FX_L = "ov_fx_landscape"
+        private const val K_OV_FY_L = "ov_fy_landscape"
+        private const val K_OV_WP = "ov_width_portrait"
+        private const val K_OV_WL = "ov_width_landscape"
         private const val K_THEME = "theme"
         private const val K_LANG = "lang"
         private const val K_LEGACY_DARK = "dark"

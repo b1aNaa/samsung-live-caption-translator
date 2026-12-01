@@ -28,7 +28,7 @@ Translate your phone's system Live Caption in real time, as a floating subtitle 
 - **快且省**：说完的句子只翻译一次并缓存，只有正在说的那一句随识别结果刷新；新译文到达前旧译文保持显示，不闪烁
 - **四种引擎**：百度翻译、Qwen-MT、DeepSeek，以及任意 OpenAI 兼容接口（可接入其他服务商或本地模型）；大模型会参考前文，口语和人名更准确
 - **五种目标语言**：简体中文、繁體中文、English、日本語、한국어
-- **悬浮字幕可定制**：字号、背景不透明度、同屏行数（默认 4 行）、是否显示原文；位置按屏幕比例记忆，横竖屏自动适配
+- **悬浮字幕自由调整**：拖动移动位置，拖动右下角手柄直接调整宽度和高度；横竖屏各自记住宽度和位置，也可在设置里精确调节字号、背景不透明度、宽度、高度和是否显示原文
 - **锁定悬浮窗**：锁定后点击直接穿透到视频，不挡播放控件
 - **自动开始**：检测到实时字幕出现即开始翻译
 - **字幕记录**：本次观看翻译过的内容可回看、一键复制（仅保存在内存中）
@@ -103,7 +103,7 @@ Your phone's built-in Live Caption turns speech in any video into text, but it c
 - **Fast and frugal**: finished sentences are translated once and cached; only the sentence still being spoken is refreshed, and the previous translation stays up until the new one arrives — no flicker
 - **Four engines**: Baidu Translate, Qwen-MT, DeepSeek, or any OpenAI-compatible API (other providers or a local model); LLMs see the preceding lines as context
 - **Five target languages**: Simplified / Traditional Chinese, English, Japanese, Korean
-- **Customisable subtitle**: text size, background opacity, lines on screen (4 by default), original text on/off; position is stored relative to the screen and survives rotation
+- **Freely resizable subtitle**: drag to move, drag the bottom-right handle to set width and height; width and position are remembered separately for portrait and landscape, and Settings offers exact control of text size, opacity, width, height and original text
 - **Lock overlay**: touches pass straight through to the video
 - **Auto-start** when Live Caption appears
 - **History** of what was translated this session, tap to copy (memory only)

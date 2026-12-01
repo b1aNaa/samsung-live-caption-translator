@@ -66,19 +66,31 @@ data class AppSettings(
     val customKey: String = "",
     val customModel: String = "",
 
-    /** Subtitle lines visible at once; older lines scroll off the top. */
+    /** Overlay height, in subtitle lines; older lines scroll off the top. */
     val displayCount: Int = 4,
-    val fontSp: Float = 18f,
+    val fontSp: Float = 14f,
     val bgAlpha: Int = 160,
     val showSource: Boolean = true,
     /** Touches pass through the overlay to the app underneath (can't be dragged). */
     val overlayLocked: Boolean = false,
     /** Start translating as soon as Live Caption shows up. */
     val autoStart: Boolean = false,
-    /** Overlay centre offset from screen centre, as a fraction of screen width; NaN = default. */
+    /**
+     * Overlay position in portrait: centre offset from the screen centre as a
+     * fraction of screen width, and top edge as a fraction of screen height.
+     * NaN = default. Landscape has its own pair, like the width.
+     */
     val overlayX: Float = Float.NaN,
-    /** Overlay top edge as a fraction of screen height; NaN = default. */
     val overlayY: Float = Float.NaN,
+    val overlayXLandscape: Float = Float.NaN,
+    val overlayYLandscape: Float = Float.NaN,
+    /**
+     * Overlay width as a fraction of the screen width, kept separately per
+     * orientation. NaN = automatic: the box hugs the text. Once set, the box
+     * has a fixed size (this width × [displayCount] lines), like Live Caption's.
+     */
+    val overlayWidthPortrait: Float = Float.NaN,
+    val overlayWidthLandscape: Float = Float.NaN,
 
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
@@ -111,9 +123,33 @@ data class AppSettings(
         Engine.CUSTOM -> OpenAiCompatTranslator(customBaseUrl, customKey.trim(), customModel.trim(), target.llmName)
     }
 
+    fun overlayWidth(landscape: Boolean) = if (landscape) overlayWidthLandscape else overlayWidthPortrait
+
+    fun overlayPosition(landscape: Boolean) =
+        if (landscape) overlayXLandscape to overlayYLandscape else overlayX to overlayY
+
+    fun withOverlayPosition(landscape: Boolean, fx: Float, fy: Float) =
+        if (landscape) copy(overlayXLandscape = fx, overlayYLandscape = fy) else copy(overlayX = fx, overlayY = fy)
+
+    /** Default size and position in both orientations. */
+    fun withDefaultOverlayFrame() = copy(
+        overlayX = Float.NaN,
+        overlayY = Float.NaN,
+        overlayXLandscape = Float.NaN,
+        overlayYLandscape = Float.NaN,
+        overlayWidthPortrait = Float.NaN,
+        overlayWidthLandscape = Float.NaN,
+        displayCount = AppSettings().displayCount,
+    )
+
+    fun withOverlayWidth(landscape: Boolean, fraction: Float) =
+        if (landscape) copy(overlayWidthLandscape = fraction) else copy(overlayWidthPortrait = fraction)
+
     companion object {
         const val MIN_FONT = 12f
         const val MAX_FONT = 32f
-        val DISPLAY_RANGE = 1..6
+        val DISPLAY_RANGE = 1..8
+        const val MIN_WIDTH = 0.2f
+        const val MAX_WIDTH = 1f
     }
 }
