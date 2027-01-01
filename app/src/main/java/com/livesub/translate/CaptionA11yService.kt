@@ -24,8 +24,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -75,10 +77,19 @@ class CaptionA11yService : AccessibilityService() {
     private var lastLoggedTranscript = ""
     private var lastCaptionEventAt = 0L
     private var autoStartSuppressed = false
+    /** Pauses the fallback poll loop while no captions are on screen; woken by events. */
+    private val pollActive = MutableStateFlow(true)
 
     override fun onServiceConnected() {
         instance = this
-        overlay = OverlayController(this, store)
+        overlay = OverlayController(
+            service = this,
+            store = store,
+            onStop = {
+                autoStartSuppressed = true
+                stopTranslating()
+            },
+        )
         ServiceStatus.set { it.copy(connected = true) }
         refreshTile()
     }
@@ -94,6 +105,7 @@ class CaptionA11yService : AccessibilityService() {
             lastCaptionEventAt = now
         }
         if (pipeline != null) {
+            pollActive.value = true
             requestScan()
             return
         }
@@ -135,6 +147,7 @@ class CaptionA11yService : AccessibilityService() {
 
         val ov = overlay ?: return StartResult.NO_SERVICE
         autoStartSuppressed = false
+        pollActive.value = true
         ov.attach()
         if (showStatus) ov.setStatus(strings().getString(R.string.overlay_waiting))
         ServiceStatus.set { it.copy(running = true) }
@@ -148,6 +161,7 @@ class CaptionA11yService : AccessibilityService() {
             }
             launch {
                 while (isActive) {
+                    pollActive.first { it }
                     requestScan()
                     delay(POLL_MS)
                 }
@@ -170,6 +184,7 @@ class CaptionA11yService : AccessibilityService() {
                             ),
                             formatError = { strings().describeError(it) },
                             onCommitted = TranslationHistory::add,
+                            onIdle = { pollActive.value = false },
                             log = { if (BuildConfig.DEBUG) Log.d(TAG, it) },
                         )
                         pipeline = p
@@ -219,6 +234,7 @@ class CaptionA11yService : AccessibilityService() {
     private fun shutdown() {
         if (instance !== this) return
         stopTranslating()
+        store.flush()
         overlay = null
         instance = null
         ServiceStatus.set { it.copy(connected = false) }

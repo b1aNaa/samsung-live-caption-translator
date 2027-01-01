@@ -111,6 +111,7 @@ data class ExtraColors(
     /** Aurora glows drawn over the hero. */
     val glowA: Color,
     val glowB: Color,
+    val glowC: Color,
     val onHero: Color,
     /** Hairline around cards. */
     val hairline: Color,
@@ -120,10 +121,11 @@ data class ExtraColors(
 private val LightExtra = ExtraColors(
     ok = Color(0xFF1DA35A),
     warn = Color(0xFFE08A00),
-    heroTop = Color(0xFF12142A),
-    heroBottom = Color(0xFF1B1E3D),
+    heroTop = Color(0xFF10132A),
+    heroBottom = Color(0xFF191D3E),
     glowA = Color(0xFF5B6CFF),
-    glowB = Color(0xFF22C7B0),
+    glowB = Color(0xFF1CC9B0),
+    glowC = Color(0xFF936BFF),
     onHero = Color.White,
     hairline = Color(0x14000000),
     cardShadow = Color(0x14101530),
@@ -132,10 +134,11 @@ private val LightExtra = ExtraColors(
 private val DarkExtra = ExtraColors(
     ok = Color(0xFF4CD787),
     warn = Color(0xFFFFB648),
-    heroTop = Color(0xFF14162C),
-    heroBottom = Color(0xFF0E1020),
+    heroTop = Color(0xFF12152C),
+    heroBottom = Color(0xFF0C0E1E),
     glowA = Color(0xFF5B6CFF),
-    glowB = Color(0xFF22C7B0),
+    glowB = Color(0xFF1CC9B0),
+    glowC = Color(0xFF936BFF),
     onHero = Color.White,
     hairline = Color(0x1AFFFFFF),
     cardShadow = Color(0x00000000),

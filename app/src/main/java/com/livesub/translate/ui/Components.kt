@@ -261,15 +261,37 @@ fun Modifier.aurora(animate: Boolean): Modifier {
         drawRect(Brush.verticalGradient(listOf(extra.heroTop, extra.heroBottom)))
         val r = size.maxDimension * 0.75f
         val a = Offset(
-            size.width * (0.82f + 0.08f * cos(phase)),
-            size.height * (0.05f + 0.10f * sin(phase)),
+            size.width * (0.84f + 0.08f * cos(phase)),
+            size.height * (0.04f + 0.10f * sin(phase)),
         )
-        drawCircle(Brush.radialGradient(listOf(extra.glowA.copy(alpha = 0.55f * strength), Color.Transparent), a, r), r, a)
+        drawCircle(Brush.radialGradient(listOf(extra.glowA.copy(alpha = 0.58f * strength), Color.Transparent), a, r), r, a)
         val b = Offset(
-            size.width * (0.05f + 0.10f * sin(phase * 0.7f)),
+            size.width * (0.04f + 0.10f * sin(phase * 0.7f)),
             size.height * (1.0f + 0.08f * cos(phase * 0.7f)),
         )
-        drawCircle(Brush.radialGradient(listOf(extra.glowB.copy(alpha = 0.30f * strength), Color.Transparent), b, r * 0.8f), r * 0.8f, b)
+        drawCircle(Brush.radialGradient(listOf(extra.glowB.copy(alpha = 0.34f * strength), Color.Transparent), b, r * 0.82f), r * 0.82f, b)
+        val c = Offset(
+            size.width * (0.50f + 0.09f * cos(phase * 0.5f + 1.2f)),
+            size.height * (0.38f + 0.07f * sin(phase * 0.5f + 1.2f)),
+        )
+        drawCircle(Brush.radialGradient(listOf(extra.glowC.copy(alpha = 0.22f * strength), Color.Transparent), c, r * 0.65f), r * 0.65f, c)
+    }
+}
+
+/** Compact pill badge (e.g., engine configuration status). */
+@Composable
+fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = color.copy(alpha = 0.12f),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 
@@ -287,6 +309,8 @@ fun SettingField(
     secret: Boolean = false,
     placeholder: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else 3,
 ) {
     var text by remember(label) { mutableStateOf(value) }
     var revealed by rememberSaveable(label) { mutableStateOf(false) }
@@ -299,7 +323,8 @@ fun SettingField(
         },
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
-        singleLine = true,
+        singleLine = singleLine,
+        maxLines = maxLines,
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(

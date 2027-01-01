@@ -71,7 +71,7 @@
     <string name="hint_baidu">Sign up at fanyi-api.baidu.com → Developer center → General text translation to get an APPID and secret key.</string>
     <string name="hint_qwen">Create an API key at bailian.console.aliyun.com. Default model is qwen-mt-lite; qwen-mt-turbo or qwen-mt-plus also work.</string>
     <string name="hint_deepseek">Create a key on the API keys page at platform.deepseek.com. The account needs a balance.</string>
-    <string name="hint_custom">Enter the API base URL (up to /v1), key and model name. Requests use the OpenAI Chat Completions format.</string>
+    <string name="hint_custom">Enter the API base URL (up to /v1) and model name. Local servers such as Ollama can leave the API key blank. Uses OpenAI Chat Completions format.</string>
     <string name="test_sample_en">This is a test caption — let\'s see how the translation looks.</string>
     <string name="test_sample_zh">这是一条测试字幕，看看翻译效果怎么样。</string>
 
@@ -154,7 +154,7 @@ Play a video with Live Caption on.</string>
     <string name="label_width_portrait">Width (portrait)</string>
     <string name="label_width_landscape">Width (landscape)</string>
     <string name="value_auto">Auto</string>
-    <string name="hint_resize">Drag the subtitle to move it, or drag its bottom-right handle to set width and height directly.</string>
+    <string name="hint_resize">Drag the subtitle to move, drag the bottom-right handle to resize, or tap once for quick controls.</string>
     <plurals name="value_lines">
         <item quantity="one">%1$d line</item>
         <item quantity="other">%1$d lines</item>
@@ -171,4 +171,37 @@ Play a video with Live Caption on.</string>
         <item>Did you bring the tickets?</item>
         <item>Translations show up here.</item>
     </string-array>
+
+    <!-- v2.2 additions -->
+    <string name="status_setup_needed">Setup needed</string>
+    <string name="field_api_key_optional">API key (optional for local models)</string>
+    <string name="label_custom_presets">Quick presets</string>
+    <string name="field_custom_prompt">Glossary / style hint (optional)</string>
+    <string name="placeholder_custom_prompt">e.g. Keep names literal, casual spoken tone</string>
+    <string name="hint_custom_prompt">Sent to Qwen-MT, DeepSeek and custom LLM engines to keep terminology and tone consistent.</string>
+    <string name="badge_configured">Ready</string>
+    <string name="badge_not_configured">Not set</string>
+    <string name="label_subtitle_color">Subtitle color</string>
+    <string name="label_bold_translation">Bold translation</string>
+    <string name="label_bold_translation_desc">Improves legibility over bright scenes or low opacity</string>
+    <string name="label_subtitle_align">Alignment</string>
+    <string name="align_center">Center</string>
+    <string name="align_start">Left</string>
+    <string name="color_white">Classic white</string>
+    <string name="color_amber">Cinema amber</string>
+    <string name="color_cyan">Sky cyan</string>
+    <string name="color_mint">Soft mint</string>
+    <string name="color_rose">Warm rose</string>
+    <string name="sheet_quick_switch_title">Quick switch</string>
+    <string name="sheet_go_settings">Full settings</string>
+    <string name="toast_overlay_locked">Overlay locked — unlock from the app or Settings</string>
+    <string name="overlay_action_lock">Lock overlay</string>
+    <string name="overlay_action_source">Toggle original text</string>
+    <string name="overlay_action_stop">Stop translating</string>
+    <string name="action_search">Search</string>
+    <string name="action_share">Share</string>
+    <string name="history_search_placeholder">Search original or translation…</string>
+    <string name="history_search_empty">No matching captions</string>
+    <string name="history_filtered_hint">%1$d of %2$d lines · tap to copy</string>
+    <string name="share_chooser_title">Share caption history</string>
 </resources>

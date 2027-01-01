@@ -10,6 +10,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,32 +84,46 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
 
         LiveSubTheme(settings.theme) {
-            when (screen) {
-                Screen.HOME -> HomeScreen(
-                    settings = settings,
-                    status = status,
-                    history = history,
-                    update = store::update,
-                    onOpenSettings = { screen = Screen.SETTINGS },
-                    onOpenHelp = { screen = Screen.HELP },
-                    onOpenHistory = { screen = Screen.HISTORY },
-                    live = live,
-                )
-                Screen.SETTINGS -> SettingsScreen(
-                    settings = settings,
-                    update = store::update,
-                    onLanguageChange = { lang ->
-                        store.update { it.copy(language = lang) }
-                        recreate()
-                    },
-                    onBack = { screen = Screen.HOME },
-                )
-                Screen.HELP -> HelpScreen(onBack = { screen = Screen.HOME })
-                Screen.HISTORY -> HistoryScreen(
-                    history = history,
-                    onClear = TranslationHistory::clear,
-                    onBack = { screen = Screen.HOME },
-                )
+            AnimatedContent(
+                targetState = screen,
+                transitionSpec = {
+                    if (targetState == Screen.HOME) {
+                        (slideInHorizontally(tween(220)) { -it / 10 } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(180)) { it / 8 } + fadeOut(tween(160)))
+                    } else {
+                        (slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(180)) { -it / 12 } + fadeOut(tween(160)))
+                    }
+                },
+                label = "nav",
+            ) { current ->
+                when (current) {
+                    Screen.HOME -> HomeScreen(
+                        settings = settings,
+                        status = status,
+                        history = history,
+                        update = store::update,
+                        onOpenSettings = { screen = Screen.SETTINGS },
+                        onOpenHelp = { screen = Screen.HELP },
+                        onOpenHistory = { screen = Screen.HISTORY },
+                        live = live,
+                    )
+                    Screen.SETTINGS -> SettingsScreen(
+                        settings = settings,
+                        update = store::update,
+                        onLanguageChange = { lang ->
+                            store.update { it.copy(language = lang) }
+                            recreate()
+                        },
+                        onBack = { screen = Screen.HOME },
+                    )
+                    Screen.HELP -> HelpScreen(onBack = { screen = Screen.HOME })
+                    Screen.HISTORY -> HistoryScreen(
+                        history = history,
+                        onClear = TranslationHistory::clear,
+                        onBack = { screen = Screen.HOME },
+                    )
+                }
             }
         }
     }

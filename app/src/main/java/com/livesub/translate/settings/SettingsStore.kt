@@ -63,6 +63,7 @@ class SettingsStore private constructor(context: Context) {
             customBaseUrl = getString(K_CUSTOM_URL, null) ?: d.customBaseUrl,
             customKey = getString(K_CUSTOM_KEY, null) ?: d.customKey,
             customModel = getString(K_CUSTOM_MODEL, null) ?: d.customModel,
+            customPrompt = getString(K_CUSTOM_PROMPT, null) ?: d.customPrompt,
             // v1 stored "lines to read" (1..5); it maps naturally onto segments to show.
             // Its meaning changed (sentences, then visible lines), so older keys are not carried over.
             displayCount = getInt(K_DISPLAY, d.displayCount)
@@ -70,6 +71,9 @@ class SettingsStore private constructor(context: Context) {
             fontSp = getFloat(K_FONT_SP, d.fontSp).coerceIn(AppSettings.MIN_FONT, AppSettings.MAX_FONT),
             bgAlpha = getInt(K_BG_ALPHA, d.bgAlpha).coerceIn(0, 255),
             showSource = getBoolean(K_SHOW_SRC, d.showSource),
+            subtitleColor = SubtitleColor.of(getString(K_SUB_COLOR, null)),
+            boldTranslation = getBoolean(K_SUB_BOLD, d.boldTranslation),
+            subtitleAlign = SubtitleAlign.of(getString(K_SUB_ALIGN, null)),
             overlayLocked = getBoolean(K_OV_LOCKED, d.overlayLocked),
             autoStart = getBoolean(K_AUTO_START, d.autoStart),
             overlayX = getFloat(K_OV_FX, d.overlayX),
@@ -98,10 +102,14 @@ class SettingsStore private constructor(context: Context) {
             .putString(K_CUSTOM_URL, s.customBaseUrl)
             .putString(K_CUSTOM_KEY, s.customKey)
             .putString(K_CUSTOM_MODEL, s.customModel)
+            .putString(K_CUSTOM_PROMPT, s.customPrompt)
             .putInt(K_DISPLAY, s.displayCount)
             .putFloat(K_FONT_SP, s.fontSp)
             .putInt(K_BG_ALPHA, s.bgAlpha)
             .putBoolean(K_SHOW_SRC, s.showSource)
+            .putString(K_SUB_COLOR, s.subtitleColor.key)
+            .putBoolean(K_SUB_BOLD, s.boldTranslation)
+            .putString(K_SUB_ALIGN, s.subtitleAlign.key)
             .putBoolean(K_OV_LOCKED, s.overlayLocked)
             .putBoolean(K_AUTO_START, s.autoStart)
             .putFloat(K_OV_FX, s.overlayX)
@@ -135,10 +143,14 @@ class SettingsStore private constructor(context: Context) {
         private const val K_CUSTOM_URL = "custom_base_url"
         private const val K_CUSTOM_KEY = "custom_key"
         private const val K_CUSTOM_MODEL = "custom_model"
+        private const val K_CUSTOM_PROMPT = "custom_prompt"
         private const val K_DISPLAY = "display_lines"
         private const val K_FONT_SP = "font_sp"
         private const val K_BG_ALPHA = "bg_alpha"
         private const val K_SHOW_SRC = "show_src"
+        private const val K_SUB_COLOR = "sub_color"
+        private const val K_SUB_BOLD = "sub_bold"
+        private const val K_SUB_ALIGN = "sub_align"
         private const val K_OV_LOCKED = "ov_locked"
         private const val K_AUTO_START = "auto_start"
         private const val K_OV_FX = "ov_fx"

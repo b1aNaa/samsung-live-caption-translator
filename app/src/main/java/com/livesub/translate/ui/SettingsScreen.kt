@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,20 +30,24 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FormatAlignCenter
+import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Height
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.StayCurrentLandscape
 import androidx.compose.material.icons.rounded.StayCurrentPortrait
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +67,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,6 +96,8 @@ import com.livesub.translate.describeError
 import com.livesub.translate.settings.AppLanguage
 import com.livesub.translate.settings.AppSettings
 import com.livesub.translate.settings.Engine
+import com.livesub.translate.settings.SubtitleAlign
+import com.livesub.translate.settings.SubtitleColor
 import com.livesub.translate.settings.TargetLang
 import com.livesub.translate.settings.ThemeMode
 import com.livesub.translate.translate.TranslationRequest
@@ -159,13 +168,17 @@ private fun EngineCard(settings: AppSettings, update: Update) {
     GroupCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
         Engine.entries.forEachIndexed { i, engine ->
             if (i > 0) RowDivider(inset = 56.dp)
-            EngineRow(engine, selected = settings.engine == engine) { update { it.copy(engine = engine) } }
+            EngineRow(
+                engine = engine,
+                selected = settings.engine == engine,
+                configured = settings.hasCredentialsFor(engine),
+            ) { update { it.copy(engine = engine) } }
         }
     }
 }
 
 @Composable
-private fun EngineRow(engine: Engine, selected: Boolean, onClick: () -> Unit) {
+private fun EngineRow(engine: Engine, selected: Boolean, configured: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -180,7 +193,7 @@ private fun EngineRow(engine: Engine, selected: Boolean, onClick: () -> Unit) {
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
-                    if (selected) Brush.linearGradient(listOf(scheme.primary, scheme.tertiary))
+                    if (selected) Brush.linearGradient(listOf(Color(0xFF4F5FE8), Color(0xFF8B5CF6)))
                     else Brush.linearGradient(listOf(scheme.surfaceContainerHigh, scheme.surfaceContainerHigh))
                 ),
             contentAlignment = Alignment.Center,
@@ -194,11 +207,16 @@ private fun EngineRow(engine: Engine, selected: Boolean, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                engineName(engine),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    engineName(engine),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                if (configured) {
+                    StatusBadge(stringResource(R.string.badge_configured), AppTheme.extra.ok)
+                }
+            }
             Text(
                 stringResource(engineDescription(engine)),
                 style = MaterialTheme.typography.bodySmall,
@@ -231,7 +249,7 @@ private fun TargetCard(settings: AppSettings, update: Update) {
                     Text(
                         lang.nativeName,
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
                     )
                 }
             }
@@ -239,11 +257,52 @@ private fun TargetCard(settings: AppSettings, update: Update) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CredentialCard(settings: AppSettings, update: Update) {
+    var presetRevision by remember { mutableIntStateOf(0) }
     GroupCard(contentPadding = PaddingValues(16.dp), spacing = 12.dp) {
-        // Re-key per engine so each field starts from that engine's stored value.
-        key(settings.engine) {
+        if (settings.engine == Engine.CUSTOM) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.label_custom_presets),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppSettings.CUSTOM_PRESETS.forEach { preset ->
+                        val active = settings.customBaseUrl.trim().equals(preset.baseUrl, ignoreCase = true)
+                        Surface(
+                            onClick = {
+                                update { it.copy(customBaseUrl = preset.baseUrl, customModel = preset.model) }
+                                presetRevision++
+                            },
+                            shape = CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                        ) {
+                            Text(
+                                preset.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Re-key per engine and preset tap so each field reflects the current value without cursor jumps while typing.
+        key(settings.engine, presetRevision) {
             when (settings.engine) {
                 Engine.BAIDU -> {
                     SettingField(settings.baiduAppId, { v -> update { it.copy(baiduAppId = v) } }, stringResource(R.string.field_baidu_appid))
@@ -283,12 +342,31 @@ private fun CredentialCard(settings: AppSettings, update: Update) {
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
-                    SettingField(settings.customKey, { v -> update { it.copy(customKey = v) } }, stringResource(R.string.field_api_key), secret = true)
+                    SettingField(
+                        settings.customKey,
+                        { v -> update { it.copy(customKey = v) } },
+                        stringResource(R.string.field_api_key_optional),
+                        secret = true,
+                    )
                     SettingField(settings.customModel, { v -> update { it.copy(customModel = v) } }, stringResource(R.string.field_model))
                     KeyHint(R.string.hint_custom)
                 }
             }
         }
+
+        if (settings.engine != Engine.BAIDU) {
+            RowDivider(inset = 0.dp)
+            SettingField(
+                value = settings.customPrompt,
+                onValueChange = { v -> update { it.copy(customPrompt = v) } },
+                label = stringResource(R.string.field_custom_prompt),
+                placeholder = stringResource(R.string.placeholder_custom_prompt),
+                singleLine = false,
+                maxLines = 3,
+            )
+            KeyHint(R.string.hint_custom_prompt)
+        }
+
         TestTranslation(settings)
     }
 }
@@ -387,11 +465,25 @@ private fun ResultBox(icon: ImageVector, tint: Color, title: String, body: Strin
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OverlayCard(settings: AppSettings, update: Update) {
     GroupCard(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
         OverlayPreview(settings)
         Spacer(Modifier.height(16.dp))
+
+        SubtitleColorPicker(
+            selected = settings.subtitleColor,
+            onSelect = { c -> update { it.copy(subtitleColor = c) } },
+        )
+        Spacer(Modifier.height(14.dp))
+
+        SubtitleAlignPicker(
+            selected = settings.subtitleAlign,
+            onSelect = { a -> update { it.copy(subtitleAlign = a) } },
+        )
+        Spacer(Modifier.height(14.dp))
+
         LabeledSlider(
             icon = Icons.Rounded.FormatSize,
             label = stringResource(R.string.label_font_size),
@@ -451,6 +543,15 @@ private fun OverlayCard(settings: AppSettings, update: Update) {
         }
         RowDivider(inset = 0.dp)
         SwitchRow(
+            title = stringResource(R.string.label_bold_translation),
+            subtitle = stringResource(R.string.label_bold_translation_desc),
+            icon = Icons.Rounded.FormatBold,
+            iconTint = MaterialTheme.colorScheme.primary,
+            checked = settings.boldTranslation,
+            onChange = { v -> update { it.copy(boldTranslation = v) } },
+        )
+        RowDivider()
+        SwitchRow(
             title = stringResource(R.string.label_show_source),
             subtitle = stringResource(R.string.label_show_source_desc),
             icon = Icons.Rounded.Subtitles,
@@ -477,42 +578,136 @@ private fun OverlayCard(settings: AppSettings, update: Update) {
     }
 }
 
+@Composable
+private fun SubtitleColorPicker(selected: SubtitleColor, onSelect: (SubtitleColor) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Palette, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.label_subtitle_color), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(colorName(selected)),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SubtitleColor.entries.forEach { preset ->
+                val isSelected = preset == selected
+                val swatch = Color(preset.argb)
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = if (isSelected) 2.dp else 0.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            shape = CircleShape,
+                        )
+                        .clickable { onSelect(preset) }
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(swatch)
+                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = stringResource(colorName(preset)),
+                                modifier = Modifier.size(15.dp),
+                                tint = Color(0xFF141626),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubtitleAlignPicker(selected: SubtitleAlign, onSelect: (SubtitleAlign) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (selected == SubtitleAlign.START) Icons.AutoMirrored.Rounded.FormatAlignLeft else Icons.Rounded.FormatAlignCenter,
+                null,
+                Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.label_subtitle_align), style = MaterialTheme.typography.bodyMedium)
+        }
+        val items = listOf(
+            SubtitleAlign.CENTER to R.string.align_center,
+            SubtitleAlign.START to R.string.align_start,
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            items.forEachIndexed { i, (align, label) ->
+                SegmentedButton(
+                    selected = selected == align,
+                    onClick = { onSelect(align) },
+                    shape = SegmentedButtonDefaults.itemShape(i, items.size),
+                    colors = segmentedColors(),
+                    icon = {},
+                ) { Text(stringResource(label)) }
+            }
+        }
+    }
+}
+
 /**
  * Mock film still with the subtitle drawn as the overlay will draw it: the same
- * size, opacity, portrait width and (up to three of) the same number of lines.
+ * size, color, weight, alignment, opacity, portrait width and number of lines.
  */
 @Composable
 private fun OverlayPreview(settings: AppSettings) {
-    val shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 2f), 6f)
+    val shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 6f)
     val sources = stringArrayResource(R.array.preview_sources)
     val translations = stringArrayResource(R.array.preview_translations)
     val shown = settings.displayCount.coerceAtMost(translations.size)
+    val textAlign = if (settings.subtitleAlign == SubtitleAlign.START) TextAlign.Start else TextAlign.Center
+    val colAlign = if (settings.subtitleAlign == SubtitleAlign.START) Alignment.Start else Alignment.CenterHorizontally
+    val subColor = Color(settings.subtitleColor.argb)
+    val boxShape = RoundedCornerShape(16.dp)
+
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 176.dp)
+            .heightIn(min = 182.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(
-                Brush.verticalGradient(listOf(Color(0xFF1C2541), Color(0xFF3A3F6B), Color(0xFF8C6A7E), Color(0xFFD9A07A))),
+                Brush.verticalGradient(listOf(Color(0xFF131B36), Color(0xFF2B315E), Color(0xFF7B5C77), Color(0xFFD69A73))),
             )
             .padding(top = 36.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        // A low sun over a dark horizon so it reads as a video frame.
+        // Low sun over a dark horizon so it reads as a cinema video frame.
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .size(96.dp)
+                .size(104.dp)
                 .background(
-                    Brush.radialGradient(listOf(Color(0xFFFFE3B0).copy(alpha = 0.9f), Color.Transparent)),
+                    Brush.radialGradient(listOf(Color(0xFFFFE3B0).copy(alpha = 0.88f), Color.Transparent)),
                     CircleShape,
                 )
         )
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xFF2B2540), Color(0xFF16131F))))
+                .height(58.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xFF231E3A), Color(0xFF100E1B))))
         )
         Column(
             Modifier
@@ -521,10 +716,11 @@ private fun OverlayPreview(settings: AppSettings) {
                     if (settings.overlayWidthPortrait.isNaN()) Modifier
                     else Modifier.fillMaxWidth(settings.overlayWidthPortrait)
                 )
-                .clip(RoundedCornerShape(14.dp))
+                .clip(boxShape)
                 .background(Color.Black.copy(alpha = settings.bgAlpha / 255f))
-                .padding(horizontal = 16.dp, vertical = 9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .border(1.dp, Color.White.copy(alpha = 0.14f), boxShape)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalAlignment = colAlign,
         ) {
             for (i in translations.size - shown until translations.size) {
                 if (settings.showSource) {
@@ -533,15 +729,20 @@ private fun OverlayPreview(settings: AppSettings) {
                         style = TextStyle(shadow = shadow),
                         color = Color(0xC8CDD2DC),
                         fontSize = (settings.fontSp * 0.72f).sp,
-                        textAlign = TextAlign.Center,
+                        textAlign = textAlign,
+                        modifier = if (settings.overlayWidthPortrait.isNaN()) Modifier else Modifier.fillMaxWidth(),
                     )
                 }
                 Text(
                     translations[i],
-                    style = TextStyle(shadow = shadow),
-                    color = Color.White,
+                    style = TextStyle(
+                        shadow = shadow,
+                        fontWeight = if (settings.boldTranslation) FontWeight.Bold else FontWeight.Normal,
+                    ),
+                    color = subColor,
                     fontSize = settings.fontSp.sp,
-                    textAlign = TextAlign.Center,
+                    textAlign = textAlign,
+                    modifier = if (settings.overlayWidthPortrait.isNaN()) Modifier else Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -705,4 +906,12 @@ private fun engineDescription(engine: Engine) = when (engine) {
     Engine.QWEN -> R.string.engine_qwen_desc
     Engine.DEEPSEEK -> R.string.engine_deepseek_desc
     Engine.CUSTOM -> R.string.engine_custom_desc
+}
+
+private fun colorName(color: SubtitleColor) = when (color) {
+    SubtitleColor.WHITE -> R.string.color_white
+    SubtitleColor.AMBER -> R.string.color_amber
+    SubtitleColor.CYAN -> R.string.color_cyan
+    SubtitleColor.MINT -> R.string.color_mint
+    SubtitleColor.ROSE -> R.string.color_rose
 }

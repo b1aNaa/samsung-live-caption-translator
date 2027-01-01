@@ -15,6 +15,8 @@ import com.livesub.translate.HistoryEntry
 import com.livesub.translate.ServiceStatus
 import com.livesub.translate.settings.AppSettings
 import com.livesub.translate.settings.Engine
+import com.livesub.translate.settings.SubtitleAlign
+import com.livesub.translate.settings.SubtitleColor
 import com.livesub.translate.settings.ThemeMode
 import org.junit.Rule
 import org.junit.Test
@@ -80,15 +82,27 @@ class ScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "+h2900dp")
+    @Config(qualifiers = "+h3400dp")
     fun settings() = shoot("settings") {
-        SettingsScreen(configured, {}, {}, {})
+        SettingsScreen(
+            configured.copy(subtitleColor = SubtitleColor.AMBER, boldTranslation = true),
+            {}, {}, {},
+        )
     }
 
     @Test
-    @Config(qualifiers = "+h2900dp")
+    @Config(qualifiers = "+h3400dp")
     fun settingsDark() = shoot("settings_dark", ThemeMode.DARK) {
-        SettingsScreen(configured, {}, {}, {})
+        SettingsScreen(
+            configured.copy(
+                engine = Engine.CUSTOM,
+                customBaseUrl = "http://192.168.1.100:11434/v1",
+                customModel = "qwen2.5:7b",
+                subtitleColor = SubtitleColor.CYAN,
+                subtitleAlign = SubtitleAlign.START,
+            ),
+            {}, {}, {},
+        )
     }
 
     @Test

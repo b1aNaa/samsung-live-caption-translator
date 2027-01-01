@@ -26,12 +26,12 @@ Translate your phone's system Live Caption in real time, as a floating subtitle 
 
 - **与原字幕逐行对应**：实时字幕在哪里换行，译文就在哪里换行；悬浮窗高度固定，旧内容从顶部平滑滚走，观感和系统字幕一致
 - **快且省**：说完的句子只翻译一次并缓存，只有正在说的那一句随识别结果刷新；新译文到达前旧译文保持显示，不闪烁
-- **四种引擎**：百度翻译、Qwen-MT、DeepSeek，以及任意 OpenAI 兼容接口（可接入其他服务商或本地模型）；大模型会参考前文，口语和人名更准确
-- **五种目标语言**：简体中文、繁體中文、English、日本語、한국어
-- **悬浮字幕自由调整**：拖动移动位置，拖动右下角手柄直接调整宽度和高度；横竖屏各自记住宽度和位置，也可在设置里精确调节字号、背景不透明度、宽度、高度和是否显示原文
+- **四种引擎 + 预设与术语提示**：百度翻译、Qwen-MT、DeepSeek，以及任意 OpenAI 兼容接口（内置 OpenAI / Gemini / Ollama / OpenRouter 预设，本地模型可留空 API Key）；Qwen-MT 与大模型支持自定义术语表/风格提示，口语和人名更准确
+- **八种目标语言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch；首页可直接弹出快切面板一键切换引擎或目标语言
+- **悬浮字幕自由定制**：拖动移动位置，拖动右下角手柄直接调整宽度和高度，轻点字幕呼出快捷工具条（开关原文 / 锁定 / 停止）；横竖屏各自记住宽度和位置，支持 5 种译文配色、粗体译文、居中/左对齐、字号与背景不透明度
 - **锁定悬浮窗**：锁定后点击直接穿透到视频，不挡播放控件
-- **自动开始**：检测到实时字幕出现即开始翻译
-- **字幕记录**：本次观看翻译过的内容可回看、一键复制（仅保存在内存中）
+- **自动开始与空闲休眠**：检测到实时字幕出现即开始翻译，无字幕空闲时自动暂停轮询更省电
+- **字幕记录**：本次观看翻译过的内容支持搜索过滤、点按复制与一键分享导出（仅保存在内存中）
 - **测试翻译**：设置页一键验证密钥，并显示响应耗时
 - **快捷磁贴**、深色模式、中英双语界面
 
@@ -55,7 +55,7 @@ Android 11 及以上、内置 Google 实时字幕（`com.google.android.as`）�
 | 百度翻译 | 机器翻译 | 最快、个人使用免费 | [fanyi-api.baidu.com](https://fanyi-api.baidu.com) → 通用文本翻译 |
 | Qwen-MT | 专用翻译模型 | 速度与质量最均衡 | [bailian.console.aliyun.com](https://bailian.console.aliyun.com) → API-KEY（支持国际站） |
 | DeepSeek | 大语言模型 | 口语、代词、人名更准确 | [platform.deepseek.com](https://platform.deepseek.com) → API keys |
-| 自定义 | OpenAI 兼容接口 | 自选服务商或本地模型 | 填写接口地址、密钥与模型名 |
+| 自定义 | OpenAI 兼容接口 | 自选服务商或本地模型 | 填写接口地址与模型名（内置预设，本地模型可留空密钥） |
 
 ### 隐私与权限
 
@@ -101,12 +101,12 @@ Your phone's built-in Live Caption turns speech in any video into text, but it c
 
 - **Line for line with the original**: the translation breaks exactly where Live Caption does; the overlay keeps a fixed height and older text scrolls off the top, just like the system captions
 - **Fast and frugal**: finished sentences are translated once and cached; only the sentence still being spoken is refreshed, and the previous translation stays up until the new one arrives — no flicker
-- **Four engines**: Baidu Translate, Qwen-MT, DeepSeek, or any OpenAI-compatible API (other providers or a local model); LLMs see the preceding lines as context
-- **Five target languages**: Simplified / Traditional Chinese, English, Japanese, Korean
-- **Freely resizable subtitle**: drag to move, drag the bottom-right handle to set width and height; width and position are remembered separately for portrait and landscape, and Settings offers exact control of text size, opacity, width, height and original text
+- **Four engines + presets & glossary**: Baidu Translate, Qwen-MT, DeepSeek, or any OpenAI-compatible API (quick presets for OpenAI, Gemini, Ollama & OpenRouter; local servers can leave the API key blank); optional glossary / style hint for Qwen-MT and LLMs
+- **Eight target languages**: Simplified / Traditional Chinese, English, Japanese, Korean, Español, Français, Deutsch — switch engine or language directly from the Home quick-switch sheet
+- **Customizable floating subtitle**: drag to move, drag the bottom-right handle to resize, or tap once for a quick toolbar (toggle original / lock / stop); portrait & landscape widths/positions saved separately, plus 5 subtitle colors, bold text, center/left alignment, size and opacity
 - **Lock overlay**: touches pass straight through to the video
-- **Auto-start** when Live Caption appears
-- **History** of what was translated this session, tap to copy (memory only)
+- **Auto-start & idle power-saving**: starts when Live Caption appears and pauses polling once captions disappear
+- **History**: search, tap to copy, or share/export this session's captions (memory only)
 - **Test translation** in Settings, with latency
 - **Quick Settings tile**, dark mode, Chinese / English UI
 
@@ -130,7 +130,7 @@ Android 11+ with Google Live Caption (`com.google.android.as`): Samsung Galaxy S
 | Baidu Translate | Machine translation | Speed, free for personal use | [fanyi-api.baidu.com](https://fanyi-api.baidu.com) |
 | Qwen-MT | Dedicated MT model | Best balance of speed and quality | [bailian.console.aliyun.com](https://bailian.console.aliyun.com) (international endpoint supported) |
 | DeepSeek | Large language model | Slang, pronouns, names | [platform.deepseek.com](https://platform.deepseek.com) |
-| Custom | OpenAI-compatible API | Your own provider or local model | Base URL, key and model name |
+| Custom | OpenAI-compatible API | Your own provider or local model | Base URL and model (presets included; key optional for local models) |
 
 ### Privacy & permissions
 

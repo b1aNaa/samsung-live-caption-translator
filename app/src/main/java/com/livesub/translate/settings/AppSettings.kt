@@ -22,7 +22,10 @@ enum class TargetLang(val key: String, val baiduCode: String, val llmName: Strin
     ZH_HANT("zh-Hant", "cht", "Traditional Chinese", "繁體中文"),
     EN("en", "en", "English", "English"),
     JA("ja", "jp", "Japanese", "日本語"),
-    KO("ko", "kor", "Korean", "한국어");
+    KO("ko", "kor", "Korean", "한국어"),
+    ES("es", "spa", "Spanish", "Español"),
+    FR("fr", "fra", "French", "Français"),
+    DE("de", "de", "German", "Deutsch");
 
     /** How translated sentences are glued into one line: no spaces in Chinese/Japanese. */
     val sentenceJoiner get() = if (this == ZH_HANS || this == ZH_HANT || this == JA) "" else " "
@@ -34,6 +37,32 @@ enum class TargetLang(val key: String, val baiduCode: String, val llmName: Strin
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: ZH_HANS
     }
 }
+
+enum class SubtitleColor(val key: String, val argb: Int) {
+    WHITE("white", 0xFFFFFFFF.toInt()),
+    AMBER("amber", 0xFFFFE066.toInt()),
+    CYAN("cyan", 0xFF80F0FF.toInt()),
+    MINT("mint", 0xFF98F5B1.toInt()),
+    ROSE("rose", 0xFFFFC2D4.toInt());
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: WHITE
+    }
+}
+
+enum class SubtitleAlign(val key: String) {
+    CENTER("center"), START("start");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: CENTER
+    }
+}
+
+data class CustomPreset(
+    val name: String,
+    val baseUrl: String,
+    val model: String,
+)
 
 enum class ThemeMode(val key: String) {
     SYSTEM("system"), LIGHT("light"), DARK("dark");
@@ -65,12 +94,17 @@ data class AppSettings(
     val customBaseUrl: String = "",
     val customKey: String = "",
     val customModel: String = "",
+    /** Optional glossary or tone hint forwarded to Qwen-MT and LLM engines. */
+    val customPrompt: String = "",
 
     /** Overlay height, in subtitle lines; older lines scroll off the top. */
     val displayCount: Int = 4,
     val fontSp: Float = 14f,
     val bgAlpha: Int = 160,
     val showSource: Boolean = true,
+    val subtitleColor: SubtitleColor = SubtitleColor.WHITE,
+    val boldTranslation: Boolean = false,
+    val subtitleAlign: SubtitleAlign = SubtitleAlign.CENTER,
     /** Touches pass through the overlay to the app underneath (can't be dragged). */
     val overlayLocked: Boolean = false,
     /** Start translating as soon as Live Caption shows up. */
@@ -96,31 +130,43 @@ data class AppSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
 ) {
     val hasCredentials: Boolean
-        get() = when (engine) {
-            Engine.BAIDU -> baiduAppId.isNotBlank() && baiduKey.isNotBlank()
-            Engine.QWEN -> qwenKey.isNotBlank()
-            Engine.DEEPSEEK -> deepseekKey.isNotBlank()
-            Engine.CUSTOM -> customKey.isNotBlank() && customBaseUrl.isNotBlank() && customModel.isNotBlank()
-        }
+        get() = hasCredentialsFor(engine)
+
+    fun hasCredentialsFor(e: Engine): Boolean = when (e) {
+        Engine.BAIDU -> baiduAppId.isNotBlank() && baiduKey.isNotBlank()
+        Engine.QWEN -> qwenKey.isNotBlank()
+        Engine.DEEPSEEK -> deepseekKey.isNotBlank()
+        // Local OpenAI-compatible servers (Ollama, LM Studio, llama.cpp) often need no API key.
+        Engine.CUSTOM -> customBaseUrl.isNotBlank() && customModel.isNotBlank()
+    }
 
     /** Everything a translator depends on; a change here means rebuilding it. */
     fun translatorConfig(): List<Any> = when (engine) {
         Engine.BAIDU -> listOf(engine, target, baiduAppId, baiduKey)
-        Engine.QWEN -> listOf(engine, target, qwenKey, qwenModel, qwenIntl)
-        Engine.DEEPSEEK -> listOf(engine, target, deepseekKey, deepseekModel)
-        Engine.CUSTOM -> listOf(engine, target, customBaseUrl, customKey, customModel)
+        Engine.QWEN -> listOf(engine, target, qwenKey, qwenModel, qwenIntl, customPrompt)
+        Engine.DEEPSEEK -> listOf(engine, target, deepseekKey, deepseekModel, customPrompt)
+        Engine.CUSTOM -> listOf(engine, target, customBaseUrl, customKey, customModel, customPrompt)
     }
 
     fun createTranslator(): Translator = when (engine) {
         Engine.BAIDU -> BaiduTranslator(baiduAppId.trim(), baiduKey.trim(), target.baiduCode)
-        Engine.QWEN -> QwenMtTranslator(qwenKey.trim(), qwenModel.trim(), target.qwenName, qwenIntl)
+        Engine.QWEN -> QwenMtTranslator(qwenKey.trim(), qwenModel.trim(), target.qwenName, qwenIntl, customPrompt)
         Engine.DEEPSEEK -> OpenAiCompatTranslator(
             OpenAiCompatTranslator.DEEPSEEK_BASE,
             deepseekKey.trim(),
             deepseekModel.trim().ifBlank { OpenAiCompatTranslator.DEEPSEEK_MODEL },
             target.llmName,
+            requireKey = true,
+            customPrompt = customPrompt,
         )
-        Engine.CUSTOM -> OpenAiCompatTranslator(customBaseUrl, customKey.trim(), customModel.trim(), target.llmName)
+        Engine.CUSTOM -> OpenAiCompatTranslator(
+            customBaseUrl,
+            customKey.trim(),
+            customModel.trim(),
+            target.llmName,
+            requireKey = false,
+            customPrompt = customPrompt,
+        )
     }
 
     fun overlayWidth(landscape: Boolean) = if (landscape) overlayWidthLandscape else overlayWidthPortrait
@@ -151,5 +197,12 @@ data class AppSettings(
         val DISPLAY_RANGE = 1..8
         const val MIN_WIDTH = 0.2f
         const val MAX_WIDTH = 1f
+
+        val CUSTOM_PRESETS = listOf(
+            CustomPreset("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+            CustomPreset("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
+            CustomPreset("Ollama", "http://192.168.1.100:11434/v1", "qwen2.5:7b"),
+            CustomPreset("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-2.5-flash"),
+        )
     }
 }

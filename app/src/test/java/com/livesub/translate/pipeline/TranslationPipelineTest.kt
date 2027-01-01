@@ -290,4 +290,77 @@ class TranslationPipelineTest {
         // Sentences that scrolled out of view are never sent.
         assertTrue(tr.calls.none { it.text.startsWith("A") || it.text.startsWith("B") })
     }
+
+    @Test
+    fun shortCachedUtteranceDoesNotHijackUnrelatedLiveSentence() = runTest {
+        val tr = FakeTranslator(latencyMs = 300)
+        val p = newPipeline(tr)
+        p.submit("Oh\nはい")
+        step(1000)
+        // Scroll the short cached utterances off screen, then start unrelated lines sharing their first char.
+        p.submit("Oh\nはい\nFirst line.\nOpen the door")
+        runCurrent()
+        assertNull(p.translations().last())
+        p.submit("Oh\nはい\nFirst line.\nはじめまして")
+        runCurrent()
+        assertNull(p.translations().last())
+    }
+
+    @Test
+    fun shortAsciiWordDoesNotMatchLongerWordPrefix() = runTest {
+        val tr = FakeTranslator(latencyMs = 300)
+        val p = newPipeline(tr)
+        p.submit("Yes")
+        step(1000)
+        // Scroll "Yes" off screen.
+        p.submit("Yes\nLine one.\nLine two.\nYesterday was fun")
+        runCurrent()
+        assertNull("must not borrow 'Yes' for 'Yesterday'", p.translations().last())
+        p.submit("Yes\nLine one.\nLine two.\nYes, I agree completely")
+        runCurrent()
+        assertEquals("T(Yes)", p.translations().last())
+    }
+
+    @Test
+    fun successClearsBackoffFromEarlierParallelFailure() = runTest {
+        val tr = object : Translator {
+            val calls = mutableListOf<String>()
+            override suspend fun translate(request: TranslationRequest): String {
+                calls += request.text
+                return when (request.text) {
+                    "Line two." -> {
+                        delay(100)
+                        throw TranslateException(TranslateException.Kind.Network, "blip")
+                    }
+                    else -> {
+                        delay(200)
+                        "T(${request.text})"
+                    }
+                }
+            }
+        }
+        val p = newPipeline(tr, config.copy(displayCount = 3, maxParallelClosed = 2, errorBackoffMs = 5000))
+        p.submit("Line one.\nLine two.\nNow")
+        runCurrent()
+        // At t=100 "Line two." fails (backoff 5s); at t=200 "Line one." succeeds and clears backoff.
+        step(250)
+        assertNull(p.display.value.error)
+        assertEquals(2, tr.calls.count { it == "Line two." })
+    }
+
+    @Test
+    fun onIdleFiresWhenCaptionsDisappear() = runTest {
+        var idleCount = 0
+        val p = TranslationPipeline(
+            backgroundScope, FakeTranslator(), config, { "error" },
+            now = { testScheduler.currentTime },
+            onIdle = { idleCount++ },
+        )
+        p.submit("Hello there")
+        step(600)
+        assertEquals(0, idleCount)
+        p.submit("")
+        step(config.idleClearMs + 10)
+        assertEquals(1, idleCount)
+    }
 }

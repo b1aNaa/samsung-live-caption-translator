@@ -16,6 +16,8 @@ class OpenAiCompatTranslator(
     private val apiKey: String,
     private val model: String,
     private val targetName: String,
+    private val requireKey: Boolean = true,
+    private val customPrompt: String = "",
 ) : Translator {
 
     override val debounceMs = 550L
@@ -25,7 +27,7 @@ class OpenAiCompatTranslator(
     }
 
     override suspend fun translate(request: TranslationRequest): String {
-        if (apiKey.isBlank()) throw TranslateException(TranslateException.Kind.MissingKey)
+        if (requireKey && apiKey.isBlank()) throw TranslateException(TranslateException.Kind.MissingKey)
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
             throw TranslateException(TranslateException.Kind.Server, "Invalid base URL")
         }
@@ -38,30 +40,33 @@ class OpenAiCompatTranslator(
                 append("\nTranslate:\n").append(request.text)
             }
         }
-        val body = JSONObject()
+        val bodyJson = JSONObject()
             .put("model", model)
             .put("stream", false)
-            .put("temperature", 0.2)
             // No max_tokens: newer OpenAI models reject it (they want max_completion_tokens),
             // and a subtitle line is short anyway.
             .put(
                 "messages", JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", systemPrompt(targetName)))
+                    .put(JSONObject().put("role", "system").put("content", systemPrompt(targetName, customPrompt)))
                     .put(JSONObject().put("role", "user").put("content", user))
             )
-            .toString()
-            .toRequestBody(JSON)
-        val result = try {
-            Http.execute(
-                Request.Builder()
-                    .url(url)
-                    .header("Authorization", "Bearer $apiKey")
-                    .post(body)
-                    .build()
-            )
+        if (!isReasoningOnlyModel(model)) {
+            bodyJson.put("temperature", 0.2)
+        }
+        val body = bodyJson.toString().toRequestBody(JSON)
+        val reqBuilder = try {
+            Request.Builder().url(url).post(body)
         } catch (e: IllegalArgumentException) {
             throw TranslateException(TranslateException.Kind.Server, "Invalid base URL", e)
         }
+        if (apiKey.isNotBlank()) {
+            try {
+                reqBuilder.header("Authorization", "Bearer $apiKey")
+            } catch (e: IllegalArgumentException) {
+                throw TranslateException(TranslateException.Kind.Auth, "Invalid API key characters", e)
+            }
+        }
+        val result = Http.execute(reqBuilder.build())
         if (!result.isSuccessful) throw Http.errorFor(result)
         return contentOf(result).trim('"', '“', '”', '「', '」').trim()
     }
@@ -72,12 +77,20 @@ class OpenAiCompatTranslator(
 
         private val JSON = "application/json".toMediaType()
 
-        private fun systemPrompt(target: String) =
-            "You are a real-time subtitle translator. Translate the caption text the user sends into " +
+        private fun isReasoningOnlyModel(model: String): Boolean {
+            val m = model.trim().lowercase().substringAfterLast('/')
+            return m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4") || m.startsWith("gpt-5")
+        }
+
+        private fun systemPrompt(target: String, customPrompt: String): String {
+            val base = "You are a real-time subtitle translator. Translate the caption text the user sends into " +
                 "$target. Output only the translation — no explanations, notes, quotes or numbering. " +
                 "The text comes from speech recognition and may be an incomplete sentence: translate " +
                 "exactly what is there without completing it. Keep a natural spoken tone and use the " +
                 "conventional renderings of names."
+            val extra = customPrompt.trim()
+            return if (extra.isEmpty()) base else "$base\nAdditional preferences / glossary: $extra"
+        }
 
         /** Reasoning models (Qwen3, QwQ, R1 on many servers) put their thinking inline. */
         private val THINK_BLOCK = Regex("(?s)<think>.*?(</think>|$)")

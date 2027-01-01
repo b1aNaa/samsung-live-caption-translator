@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import okhttp3.FormBody
 import okhttp3.Request
 import java.security.MessageDigest
+import kotlin.random.Random
 
 /**
  * Baidu general text translation (fanyi-api.baidu.com).
@@ -37,7 +38,7 @@ class BaiduTranslator(
     }
 
     private suspend fun call(text: String): String {
-        val salt = System.currentTimeMillis().toString()
+        val salt = "${System.currentTimeMillis()}${Random.nextInt(100, 999)}"
         val body = FormBody.Builder()
             .add("q", text)
             .add("from", "auto")

@@ -75,6 +75,8 @@ class TranslationPipeline(
     private val now: () -> Long = System::currentTimeMillis,
     /** Called once per finished caption line, with its full translation. */
     private val onCommitted: (source: String, translation: String) -> Unit = { _, _ -> },
+    /** Called when captions have been absent for [PipelineConfig.idleClearMs] and the display clears. */
+    private val onIdle: () -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
     private val _display = MutableStateFlow(DisplayState())
@@ -181,6 +183,7 @@ class TranslationPipeline(
                 cache[text] = out.replace(LINE_BREAKS, " ").trim()
                 error = null
                 consecutiveErrors = 0
+                backoffUntil = 0L
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -225,6 +228,7 @@ class TranslationPipeline(
             pendingSince = null
             error = null
             publish()
+            onIdle()
         }
     }
 
@@ -281,15 +285,21 @@ class TranslationPipeline(
         var best: String? = null
         var bestShared = 0
         for ((src, dst) in cache.entries) {
-            if (src in exclude) continue
+            if (src in exclude || src.length < 3) continue
             val shared = text.commonPrefixWith(src).length
-            if (shared >= minOf(12, (src.length + 1) / 2) && shared >= bestShared) {
-                best = dst
-                bestShared = shared
-            }
+            val minRequired = minOf(12, maxOf(3, (src.length + 1) / 2))
+            if (shared < minRequired || shared < bestShared) continue
+            // Avoid matching an earlier short ASCII word against a longer unrelated word ("Yes" vs "Yesterday").
+            if (shared == src.length && shared < text.length &&
+                isAsciiWordChar(src[shared - 1]) && isAsciiWordChar(text[shared])
+            ) continue
+            best = dst
+            bestShared = shared
         }
         return best
     }
+
+    private fun isAsciiWordChar(c: Char) = c.code < 128 && c.isLetterOrDigit()
 
     private companion object {
         val LINE_BREAKS = Regex("\\s*[\\r\\n]+\\s*")

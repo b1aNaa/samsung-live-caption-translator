@@ -5,11 +5,13 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -20,11 +22,15 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.livesub.translate.R
 import com.livesub.translate.pipeline.DisplayState
 import com.livesub.translate.settings.AppSettings
+import com.livesub.translate.settings.Locales
 import com.livesub.translate.settings.SettingsStore
+import com.livesub.translate.settings.SubtitleAlign
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -39,8 +45,8 @@ import kotlin.math.roundToInt
  * Size: height is a number of lines ([AppSettings.displayCount]); width is
  * automatic (the box hugs the text) until the user sets one, per orientation.
  * With a width set the box has a fixed size and the text sits at its bottom,
- * like Live Caption's own box. Drag the box to move it; drag the corner grip
- * to resize it.
+ * like Live Caption's own box. Drag the box to move it, drag the corner grip
+ * to resize it, or tap once to toggle quick controls (source / lock / stop).
  *
  * All methods must be called on the main thread.
  */
@@ -48,21 +54,23 @@ import kotlin.math.roundToInt
 class OverlayController(
     private val service: AccessibilityService,
     private val store: SettingsStore,
+    private val onStop: () -> Unit = {},
 ) {
     private val wm = service.getSystemService(WindowManager::class.java)
     private val density = service.resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(service).scaledTouchSlop
+    private val strokePx = dp(1f).roundToInt().coerceAtLeast(1)
 
     private val background = GradientDrawable().apply {
-        cornerRadius = dp(16f)
+        cornerRadius = dp(18f)
         // A faint light edge keeps the box crisp over dark scenes.
-        setStroke(dp(1f).roundToInt().coerceAtLeast(1), Color.argb(28, 255, 255, 255))
+        setStroke(strokePx, IDLE_STROKE)
     }
     private val textView = TextView(service).apply {
         setTextColor(Color.WHITE)
-        setLineSpacing(0f, 1.15f)
-        letterSpacing = 0.02f
-        setShadowLayer(dp(2f), 0f, dp(1f), Color.argb(200, 0, 0, 0))
+        setLineSpacing(0f, 1.18f)
+        letterSpacing = 0.015f
+        setShadowLayer(dp(2.5f), 0f, dp(1f), Color.argb(220, 0, 0, 0))
         // A little extra room on the right and bottom for the resize grip.
         setPadding(dp(20f).roundToInt(), dp(10f).roundToInt(), dp(22f).roundToInt(), dp(12f).roundToInt())
         // Like Live Caption: a fixed number of lines, older text scrolls off the top.
@@ -77,11 +85,55 @@ class OverlayController(
         val outer = dp(24f).roundToInt()
         setPadding(outer, outer, inner, inner)
     }
+
+    private val sourceBtn = toolbarButton(R.drawable.ic_overlay_subtitles) {
+        store.update { it.copy(showSource = !it.showSource) }
+        scheduleToolbarHide()
+    }
+    private val lockBtn = toolbarButton(R.drawable.ic_overlay_lock) {
+        hideToolbar(animate = false)
+        store.update { it.copy(overlayLocked = true) }
+        val ctx = Locales.wrap(service, settings.language)
+        Toast.makeText(ctx, ctx.getString(R.string.toast_overlay_locked), Toast.LENGTH_SHORT).show()
+    }
+    private val stopBtn = toolbarButton(R.drawable.ic_overlay_stop, tint = STOP_TINT) {
+        hideToolbar(animate = false)
+        onStop()
+    }
+
+    /** Compact quick-action pill revealed by tapping the overlay when unlocked. */
+    private val toolbar = LinearLayout(service).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val padH = dp(6f).roundToInt()
+        val padV = dp(4f).roundToInt()
+        setPadding(padH, padV, padH, padV)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(999f)
+            setColor(Color.argb(230, 18, 20, 36))
+            setStroke(strokePx, Color.argb(56, 255, 255, 255))
+        }
+        addView(sourceBtn)
+        addView(lockBtn)
+        addView(stopBtn)
+        visibility = View.GONE
+        alpha = 0f
+    }
+
     private val root = FrameLayout(service).apply {
         background = this@OverlayController.background
         addView(textView)
-        val size = dp(44f).roundToInt()
-        addView(grip, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END))
+        val gripSize = dp(44f).roundToInt()
+        addView(grip, FrameLayout.LayoutParams(gripSize, gripSize, Gravity.BOTTOM or Gravity.END))
+        val barLp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END,
+        ).apply {
+            val m = dp(6f).roundToInt()
+            setMargins(m, m, m, m)
+        }
+        addView(toolbar, barLp)
         visibility = View.GONE
     }
     private val params = WindowManager.LayoutParams(
@@ -105,11 +157,27 @@ class OverlayController(
     /** A settings change arrived during a gesture and still has to be applied. */
     private var settingsPending = false
     private var tailScrollPending = false
+    private val hideToolbarTask = Runnable { hideToolbar(animate = true) }
 
     init {
         attachMove()
         attachResize()
         applySettings(store.current)
+    }
+
+    private fun toolbarButton(iconRes: Int, tint: Int = Color.WHITE, onClick: () -> Unit): ImageView {
+        val size = dp(32f).roundToInt()
+        val pad = dp(7f).roundToInt()
+        return ImageView(service).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                val gap = dp(2f).roundToInt()
+                setMargins(gap, 0, gap, 0)
+            }
+            setPadding(pad, pad, pad, pad)
+            setImageResource(iconRes)
+            setColorFilter(tint)
+            setOnClickListener { onClick() }
+        }
     }
 
     fun attach() {
@@ -125,6 +193,7 @@ class OverlayController(
 
     fun detach() {
         if (!attached) return
+        hideToolbar(animate = false)
         try { wm.removeView(root) } catch (_: Exception) {}
         attached = false
         state = DisplayState()
@@ -155,6 +224,8 @@ class OverlayController(
         textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, s.fontSp)
         background.setColor(Color.argb(s.bgAlpha, 0, 0, 0))
         grip.visibility = if (s.overlayLocked) View.GONE else View.VISIBLE
+        if (s.overlayLocked) hideToolbar(animate = false)
+        updateToolbarState(s)
         params.flags = if (s.overlayLocked) {
             params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
@@ -168,6 +239,59 @@ class OverlayController(
             updateLayout()
         }
         redraw()
+    }
+
+    private fun updateToolbarState(s: AppSettings) {
+        sourceBtn.setColorFilter(if (s.showSource) ACTIVE_TINT else MUTED_TINT)
+        lockBtn.setColorFilter(Color.WHITE)
+        val ctx = Locales.wrap(service, s.language)
+        sourceBtn.contentDescription = ctx.getString(R.string.overlay_action_source)
+        lockBtn.contentDescription = ctx.getString(R.string.overlay_action_lock)
+        stopBtn.contentDescription = ctx.getString(R.string.overlay_action_stop)
+    }
+
+    private fun toggleToolbar() {
+        if (settings.overlayLocked) return
+        if (toolbar.visibility == View.VISIBLE) {
+            hideToolbar(animate = true)
+        } else {
+            showToolbar()
+        }
+    }
+
+    private fun showToolbar() {
+        root.removeCallbacks(hideToolbarTask)
+        toolbar.animate().cancel()
+        toolbar.visibility = View.VISIBLE
+        toolbar.animate().alpha(1f).setDuration(140).start()
+        scheduleToolbarHide()
+    }
+
+    private fun scheduleToolbarHide() {
+        root.removeCallbacks(hideToolbarTask)
+        root.postDelayed(hideToolbarTask, TOOLBAR_HIDE_MS)
+    }
+
+    private fun hideToolbar(animate: Boolean) {
+        root.removeCallbacks(hideToolbarTask)
+        toolbar.animate().cancel()
+        if (!animate || toolbar.visibility != View.VISIBLE) {
+            toolbar.alpha = 0f
+            toolbar.visibility = View.GONE
+            return
+        }
+        toolbar.animate()
+            .alpha(0f)
+            .setDuration(140)
+            .withEndAction { toolbar.visibility = View.GONE }
+            .start()
+    }
+
+    private fun setActiveBorder(active: Boolean) {
+        background.setStroke(
+            if (active) (strokePx * 1.5f).roundToInt().coerceAtLeast(2) else strokePx,
+            if (active) ACTIVE_STROKE else IDLE_STROKE,
+        )
     }
 
     fun onConfigurationChanged() = layoutForScreen()
@@ -195,6 +319,11 @@ class OverlayController(
 
     private fun visibleLines(lines: Int = settings.displayCount) = lines * if (settings.showSource) 2 else 1
 
+    private fun horizontalGravity(): Int = when (settings.subtitleAlign) {
+        SubtitleAlign.CENTER -> Gravity.CENTER_HORIZONTAL
+        SubtitleAlign.START -> Gravity.START
+    }
+
     /** Width and height from the settings, for the current orientation. */
     private fun applySize(b: Rect) {
         val fraction = settings.overlayWidth(isLandscape(b))
@@ -208,6 +337,7 @@ class OverlayController(
     /** @param widthPx null = automatic width. */
     private fun applySize(widthPx: Int?, lines: Int, b: Rect) {
         val visible = visibleLines(lines)
+        val hGrav = horizontalGravity()
         textView.maxLines = visible
         if (widthPx == null) {
             params.width = WindowManager.LayoutParams.WRAP_CONTENT
@@ -216,7 +346,7 @@ class OverlayController(
             )
             textView.maxWidth = (b.width() * if (isLandscape(b)) 0.72f else 0.94f).roundToInt()
             textView.minLines = 0
-            textView.gravity = Gravity.CENTER_HORIZONTAL
+            textView.gravity = hGrav
         } else {
             params.width = widthPx.coerceIn(minWidthPx(), b.width())
             textView.layoutParams = FrameLayout.LayoutParams(
@@ -225,7 +355,7 @@ class OverlayController(
             textView.maxWidth = Int.MAX_VALUE
             // Fixed box: always this many lines tall, newest text at the bottom.
             textView.minLines = visible
-            textView.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            textView.gravity = Gravity.BOTTOM or hGrav
         }
     }
 
@@ -243,6 +373,7 @@ class OverlayController(
 
     private fun endGesture() {
         gesturing = false
+        setActiveBorder(false)
         if (settingsPending) {
             settingsPending = false
             applySettings(store.current)
@@ -262,6 +393,7 @@ class OverlayController(
     private fun redraw() {
         val text = buildText()
         if (text.isEmpty()) {
+            hideToolbar(animate = false)
             root.visibility = View.GONE
             return
         }
@@ -289,37 +421,44 @@ class OverlayController(
 
     private fun buildText(): CharSequence {
         val sb = SpannableStringBuilder()
+        val baseColor = settings.subtitleColor.argb
+        val liveColor = Color.argb(195, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
         // Every caption line takes at least one row, so only the last [displayCount] can
         // be on screen. Leaving the rest out keeps lines that have scrolled away from
         // widening an auto-sized box.
         for (line in state.lines.takeLast(settings.displayCount)) {
             if (sb.isNotEmpty()) sb.append('\n')
             if (settings.showSource) {
-                sb.appendStyled(line.source, SOURCE_COLOR, SOURCE_SCALE)
+                sb.appendStyled(line.source, SOURCE_COLOR, SOURCE_SCALE, bold = false)
                 if (line.translation != null) sb.append('\n')
             }
             when {
-                line.translation != null ->
-                    sb.appendStyled(line.translation, if (line.live) LIVE_COLOR else Color.WHITE, 1f)
-                !settings.showSource -> sb.appendStyled("…", SOURCE_COLOR, 1f)
+                line.translation != null -> sb.appendStyled(
+                    line.translation,
+                    if (line.live) liveColor else baseColor,
+                    1f,
+                    bold = settings.boldTranslation,
+                )
+                !settings.showSource -> sb.appendStyled("…", SOURCE_COLOR, 1f, bold = false)
             }
         }
         val note = state.error?.let { "⚠ $it" } ?: status.takeIf { state.lines.isEmpty() }
         if (note != null) {
             if (sb.isNotEmpty()) sb.append('\n')
-            sb.appendStyled(note, if (state.error != null) ERROR_COLOR else SOURCE_COLOR, NOTE_SCALE)
+            sb.appendStyled(note, if (state.error != null) ERROR_COLOR else SOURCE_COLOR, NOTE_SCALE, bold = false)
         }
         return sb
     }
 
-    private fun SpannableStringBuilder.appendStyled(s: String, color: Int, scale: Float) {
+    private fun SpannableStringBuilder.appendStyled(s: String, color: Int, scale: Float, bold: Boolean) {
         val start = length
         append(s)
         setSpan(ForegroundColorSpan(color), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         if (scale != 1f) setSpan(RelativeSizeSpan(scale), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (bold) setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-    /** Drag anywhere on the box to move it. */
+    /** Drag anywhere on the box to move it; tap once to toggle quick controls. */
     private fun attachMove() {
         var downX = 0f
         var downY = 0f
@@ -341,6 +480,8 @@ class OverlayController(
                     if (!moving && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         moving = true
                         gesturing = true
+                        hideToolbar(animate = false)
+                        setActiveBorder(true)
                     }
                     if (moving) {
                         params.x = startX + dx.roundToInt()
@@ -349,7 +490,16 @@ class OverlayController(
                         updateLayout()
                     }
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP -> {
+                    if (moving) {
+                        savePosition()
+                    } else {
+                        toggleToolbar()
+                    }
+                    moving = false
+                    endGesture()
+                }
+                MotionEvent.ACTION_CANCEL -> {
                     if (moving) savePosition()
                     moving = false
                     endGesture()
@@ -390,7 +540,11 @@ class OverlayController(
                     if (!resizing &&
                         abs(e.rawX - downX) <= touchSlop && abs(e.rawY - downY) <= touchSlop
                     ) return@setOnTouchListener true
-                    resizing = true
+                    if (!resizing) {
+                        resizing = true
+                        hideToolbar(animate = false)
+                        setActiveBorder(true)
+                    }
                     val maxWidth = b.width()
                     width = (startWidth + (e.rawX - downX).roundToInt()).coerceIn(minWidthPx(), maxWidth)
                     // The window is centre-anchored: shift it so the left edge doesn't move.
@@ -409,6 +563,7 @@ class OverlayController(
                     resizing = false
                     gesturing = false
                     settingsPending = false
+                    setActiveBorder(false)
                     applySettings(store.current)
                 }
                 MotionEvent.ACTION_UP -> if (!resizing) {
@@ -451,9 +606,13 @@ class OverlayController(
         const val DEFAULT_Y = 0.70f
         const val SOURCE_SCALE = 0.72f
         const val NOTE_SCALE = 0.78f
+        const val TOOLBAR_HIDE_MS = 3500L
+        val IDLE_STROKE = Color.argb(32, 255, 255, 255)
+        val ACTIVE_STROKE = Color.argb(150, 148, 163, 255)
+        val ACTIVE_TINT = Color.rgb(169, 180, 255)
+        val MUTED_TINT = Color.argb(165, 255, 255, 255)
+        val STOP_TINT = Color.rgb(255, 138, 128)
         val SOURCE_COLOR = Color.argb(200, 205, 210, 220)
-        /** Dimmer: the sentence still being spoken, whose translation may change. */
-        val LIVE_COLOR = Color.argb(200, 255, 255, 255)
         val ERROR_COLOR = Color.rgb(255, 196, 92)
     }
 }
